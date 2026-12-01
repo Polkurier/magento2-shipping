@@ -128,6 +128,42 @@ class ScreenDataProviderTest extends TestCase
         );
     }
 
+    public function testTheScreenOffersNoneOfWhatTheAdminIsntAllowed(): void
+    {
+        $values = [
+            'sender_address_id' => 'new',
+            'keep_new_sender' => true,
+            'cod_bank_account_id' => 'new',
+            'new_bank_account_number' => '61 1090 1014 0000 0712 1981 2874',
+            'keep_new_bank_account' => true,
+            'new_bank_account_name' => 'Firmowe',
+            'packs' => [['pack_type' => 'ST', 'keep_as' => 'Box M']],
+        ];
+        $provider = $this->createProvider(null);
+
+        $all = ['new_bank_account' => true, 'keep_new_bank_account' => true, 'keep_new_sender' => true,
+            'keep_as' => true];
+        self::assertSame($values, $provider->removeNotAllowed($values, $all));
+        self::assertSame(
+            [
+                'sender_address_id' => 'new',
+                'keep_new_sender' => false,
+                'cod_bank_account_id' => null,
+                'new_bank_account_number' => '',
+                'keep_new_bank_account' => false,
+                'new_bank_account_name' => '',
+                'packs' => [['pack_type' => 'ST', 'keep_as' => '']],
+            ],
+            $provider->removeNotAllowed($values, []),
+            'The sender typed in stays, for this shipment only; what isn\'t said to be allowed isn\'t.',
+        );
+        self::assertSame(
+            ['cod_bank_account_id' => '7', 'new_bank_account_number' => '', 'new_bank_account_name' => ''],
+            $provider->removeNotAllowed(['cod_bank_account_id' => '7'], ['new_bank_account' => false] + $all),
+            'A bank account of the list stays chosen.',
+        );
+    }
+
     /**
      * @param CourierPoint|\Throwable|array<string, CourierPoint>|null $found what Polkurier has, by
      *     code for more than one point

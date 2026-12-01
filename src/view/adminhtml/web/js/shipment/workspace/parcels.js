@@ -58,10 +58,15 @@ define([
                 keepName: ko.observable(''),
                 error: ko.observable('')
             };
-            // Only a parcel that differs from its template can be saved as a template.
+            // Only a parcel that differs from its template can be saved as a template, and only by
+            // those who may change the templates.
             this.editor.canKeep = ko.pureComputed(function () {
                 const editor = this.editor,
                     origin = editor.origin || {};
+
+                if ((this.get('allowed_entries') || {}).keep_as !== true) {
+                    return false;
+                }
 
                 return !(editor.templateId && editor.packType() === origin.pack_type
                     && ['length', 'width', 'height'].every(function (field) {

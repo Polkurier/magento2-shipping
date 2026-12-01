@@ -57,6 +57,18 @@ define([
 
         /**
          * @param {String} choice
+         * @param {String} keep the checkbox saving it for later, offered only where the admin may
+         *     change that list
+         * @returns {Function} whether the checkbox shows
+         */
+        function createKeepChoiceCheck(choice, keep) {
+            return function (form) {
+                return (config.allowedEntries || {})[keep] === true && createTypingInCheck(choice)(form);
+            };
+        }
+
+        /**
+         * @param {String} choice
          * @param {String} keep the checkbox saving it for later
          * @returns {Function}
          */
@@ -193,7 +205,7 @@ define([
                         name: 'keep_new_sender',
                         label: $t('Save to your addresses for later shipments'),
                         type: 'checkbox',
-                        isShownFor: createTypingInCheck('sender_address_id')
+                        isShownFor: createKeepChoiceCheck('sender_address_id', 'keep_new_sender')
                     },
                     {
                         name: 'new_sender_name',
@@ -339,7 +351,10 @@ define([
                         name: 'keep_new_bank_account',
                         label: $t('Save to your bank accounts for later shipments'),
                         type: 'checkbox',
-                        isShownFor: isBankAccountTypedIn
+                        isShownFor: function (form) {
+                            return isReturnedToBankAccount(form)
+                                && createKeepChoiceCheck('cod_bank_account_id', 'keep_new_bank_account')(form);
+                        }
                     },
                     {
                         name: 'new_bank_account_name',

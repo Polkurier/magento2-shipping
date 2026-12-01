@@ -177,7 +177,7 @@ class ShipmentOptionsProviderTest extends TestCase
         self::assertSame([$address, $new], $options->getSenderChoices(2));
     }
 
-    public function testCashOnDeliveryIsPaidOutToABankAccountOrANewOne(): void
+    public function testCashOnDeliveryIsPaidOutToABankAccountOrANewOneWhereAllowed(): void
     {
         $account = $this->createStub(BankAccountInterface::class);
         $account->method('getId')->willReturn(7);
@@ -194,7 +194,11 @@ class ShipmentOptionsProviderTest extends TestCase
         self::assertSame([
             ['value' => '7', 'label' => 'Główne — 61109010140000071219812874'],
             ['value' => ShipmentDraftInterface::NEW, 'label' => 'A new bank account'],
-        ], $options->getBankAccountChoices());
+        ], $options->getBankAccountChoices(true));
+        self::assertSame(
+            [['value' => '7', 'label' => 'Główne — 61109010140000071219812874']],
+            $options->getBankAccountChoices(false),
+        );
     }
 
     public function testAnAddressLabelNamesAFlatOnlyWhenThereIsOne(): void

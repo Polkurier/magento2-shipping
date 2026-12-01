@@ -72,10 +72,13 @@ Polkurier_Shipping::root       the Polkurier resources
 │   └── ::payouts              viewing payouts
 │       └── ::payout_request   requesting and cancelling payouts
 └── ::settings
-    ├── ::addresses            the Addresses screen
-    ├── ::bank_accounts        the Bank accounts screen
-    └── ::pack_templates       the Pack templates screen
+    ├── ::addresses            the Addresses screen; keeping a sender typed in on a shipment
+    ├── ::bank_accounts        the Bank accounts screen; typing in a number not among them
+    └── ::pack_templates       the Pack templates screen; keeping a parcel typed in as one
 ```
+
+A bank account number typed in can send money anywhere, so typing one in, for cash on delivery or
+a payout, needs `::bank_accounts`.
 
 The Polkurier menu and its Sales group open with `Magento_Sales::sales`, so roles with Magento's
 shipment resources reach the shipments list; each item checks its own resource. The Sales group's

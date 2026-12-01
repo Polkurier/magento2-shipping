@@ -11,6 +11,11 @@ define(['./label-options/packaging'], function (packaging) {
     'use strict';
 
     return function (config) {
-        packaging.init(config.templates || [], config.parcelWeight || 'products', config.autoPack || null);
+        packaging.init(
+            config.templates || [],
+            config.parcelWeight || 'products',
+            config.autoPack || null,
+            (config.allowedEntries || {}).keep_as === true
+        );
     };
 });

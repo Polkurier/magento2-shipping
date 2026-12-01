@@ -11,6 +11,9 @@ use Magento\Framework\App\Request\DataPersistorInterface;
 use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
+use Polkurier\Shipping\Api\Data\BankAccountInterface;
+use Polkurier\Shipping\Controller\Adminhtml\Bankaccount\Save as BankAccountSave;
 use Polkurier\Shipping\Controller\Adminhtml\Payout\Save;
 use Polkurier\Shipping\Enum\Adminhtml\FormMemoryEnum;
 use Polkurier\Shipping\Model\Admin\Formatter;
@@ -58,6 +61,46 @@ class PayoutSaveTest extends AdminActionTestCase
             '61109010140000071219812874',
         ], $this->requested);
         self::assertSame(['Payout W-17 requested: 120.50 PLN.'], $this->messages['success']);
+        self::assertSame(['*/*/index', []], $this->redirect);
+    }
+
+    public function testANumberTypedInIsRefusedToWhoMayNotChangeTheBankAccounts(): void
+    {
+        $this->denied = [BankAccountSave::ADMIN_RESOURCE];
+        $this->post = [
+            'orders' => '24680-26',
+            'payout_type' => 'ACCOUNT',
+            'bank_account_choice' => 'new',
+            'bank_account_number' => '11 2222 3333 4444 5555 6666 7777',
+            'two_factor_token' => 'token-1',
+            'two_factor_code' => '123456',
+        ];
+
+        $this->save()->execute();
+
+        self::assertNull($this->requested, 'Nothing is requested.');
+        self::assertSame([
+            'You aren\'t allowed to enter a bank account number. Choose one of the bank accounts, '
+            . 'or ask someone who manages them to add the account.',
+        ], $this->messages['error']);
+        self::assertSame(['*/*/request', []], $this->redirect);
+        self::assertSame('new', $this->kept['bank_account_choice'] ?? null, 'The form gets back what was chosen.');
+    }
+
+    public function testABankAccountOfTheListNeedsNoPermissionToChangeThem(): void
+    {
+        $this->denied = [BankAccountSave::ADMIN_RESOURCE];
+        $this->post = [
+            'orders' => '24680-26',
+            'payout_type' => 'ACCOUNT',
+            'bank_account_choice' => 'PL61109010140000071219812874',
+            'two_factor_token' => 'token-1',
+            'two_factor_code' => '123456',
+        ];
+
+        $this->save()->execute();
+
+        self::assertSame('PL61109010140000071219812874', $this->requested[6] ?? null);
         self::assertSame(['*/*/index', []], $this->redirect);
     }
 
@@ -143,6 +186,12 @@ class PayoutSaveTest extends AdminActionTestCase
         $formatter->method('formatMoney')
             ->willReturnCallback(static fn(float $amount): string => \number_format($amount, 2) . ' PLN');
 
-        return new Save($this->createContext(), $payouts, $persistor, $formatter);
+        // Stored with spaces and without the country code.
+        $account = $this->createStub(BankAccountInterface::class);
+        $account->method('getNumber')->willReturn('61 1090 1014 0000 0712 1981 2874');
+        $bankAccounts = $this->createStub(BankAccountRepositoryInterface::class);
+        $bankAccounts->method('getAvailable')->willReturn([$account]);
+
+        return new Save($this->createContext(), $payouts, $persistor, $formatter, $bankAccounts);
     }
 }

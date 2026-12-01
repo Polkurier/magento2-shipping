@@ -165,15 +165,15 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
     }
 
     /**
-     * What cash on delivery can be paid out to: the bank accounts, and one typed in.
+     * What cash on delivery can be paid out to: the bank accounts, and one typed in where allowed.
      *
      * @return array<int, array{value: string, label: string}>
      */
-    public function getBankAccountChoices(): array
+    public function getBankAccountChoices(bool $canTypeIn): array
     {
         return \array_merge(
             $this->getBankAccountOptions(),
-            [['value' => ShipmentDraftInterface::NEW, 'label' => (string)__('A new bank account')]],
+            $canTypeIn ? [['value' => ShipmentDraftInterface::NEW, 'label' => (string)__('A new bank account')]] : [],
         );
     }
 

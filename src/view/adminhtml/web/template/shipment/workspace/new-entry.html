@@ -15,11 +15,11 @@
         </div>
     </div>
     <!-- /ko -->
-    <div class="admin__field admin__field-option polkurier-new-entry__keep">
+    <div class="admin__field admin__field-option polkurier-new-entry__keep" if="canKeep">
         <input type="checkbox" class="admin__control-checkbox" attr="{id: ids.keep}" data-bind="checked: keep"/>
         <label class="admin__field-label" attr="{for: ids.keep}" text="keepLabel"></label>
     </div>
-    <div class="admin__field" if="keep">
+    <div class="admin__field" if="canKeep() && keep()">
         <label class="admin__field-label" attr="{for: ids.name}"><span text="nameLabel"></span></label>
         <div class="admin__field-control">
             <input class="admin__control-text" type="text" attr="{id: ids.name}" data-bind="textInput: keptName"/>

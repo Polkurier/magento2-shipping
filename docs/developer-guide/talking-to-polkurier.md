@@ -78,8 +78,10 @@ placeOrder()
 
 Frequent lookups are cached per account in the module's own cache type, `polkurier`
 ([`Model\Cache\Type`](../../src/Model/Cache/Type.php)). It has its own line under **System > Cache
-Management** and is switched on when the module is installed. When it's switched off, every lookup
-asks Polkurier.
+Management** and is switched on when the module is installed. When it's switched off, entries are
+kept for a minute at most and apart from those kept while it was on: checkout asks for carriers,
+points and the map token with every rate estimate, so customers' requests still reach Polkurier at
+most once a minute for each.
 
 It holds the account's carriers and what each supports (for a day), pickup points looked up by id
 (for a day), the pickup point map's token, the carriers' notices, small answers about the account

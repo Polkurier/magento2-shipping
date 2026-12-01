@@ -34,39 +34,48 @@ define([
     /**
      * Pack templates fill in a package: its parcel type, size and weight, which stay editable.
      * They're offered in a column of their own before the package type, never as a package type,
-     * with the default template preselected. Every package is copied from Magento's package
-     * template, so the column is added there once.
+     * with the default template preselected. The same column offers to save a package without a
+     * template as one, also when there's no template yet. Every package is copied from Magento's
+     * package template, so the column is added there once.
      *
      * @param {Array<Object>} templates
      * @param {Boolean} canKeep whether a package can be saved as a pack template
      */
     function addTemplateChoice(templates, canKeep) {
         const table = $('#package_template table').first(),
-            type = table.find('th.col-type, td.col-type');
+            type = table.find('th.col-type, td.col-type'),
+            cell = $('<td class="col-polkurier-template"/>');
 
-        if (!templates.length || type.length !== 2 || table.find('.col-polkurier-template').length) {
+        if ((!templates.length && !canKeep) || type.length !== 2 || table.find('.col-polkurier-template').length) {
             return;
         }
-        const select = $('<select class="admin__control-select polkurier-pack-template"/>')
-            .attr('aria-label', $t('Pack template'))
-            .append($('<option value=""/>').text($t('No template')));
+        if (templates.length) {
+            const select = $('<select class="admin__control-select polkurier-pack-template"/>')
+                .attr('aria-label', $t('Pack template'))
+                .append($('<option value=""/>').text($t('No template')));
 
-        templates.forEach(function (template) {
-            const option = $('<option/>').val(template.id).text(template.name);
+            templates.forEach(function (template) {
+                const option = $('<option/>').val(template.id).text(template.name);
 
-            // The attribute, not the property: a copied select keeps what its markup says.
-            if (template.is_default) {
-                option.attr('selected', 'selected');
-            }
-            select.append(option);
-        });
+                // The attribute, not the property: a copied select keeps what its markup says.
+                if (template.is_default) {
+                    option.attr('selected', 'selected');
+                }
+                select.append(option);
+            });
+            cell.append(select);
+        }
+        if (canKeep) {
+            cell.append(keepChoice());
+        }
         type.first().before($('<th class="col-polkurier-template"/>').text($t('Pack template')));
-        type.last().before($('<td class="col-polkurier-template"/>').append(select, canKeep ? keepChoice() : []));
+        type.last().before(cell);
     }
 
     /**
-     * Under "No template": an option to save the package as a pack template, under a name, once
-     * the shipment is placed. It's copied with the package, as the template choice is.
+     * Under "No template", or alone when there is no template: an option to save the package as a
+     * pack template, under a name, once the shipment is placed. It's copied with the package, as the
+     * template choice is.
      *
      * @returns {jQuery}
      */

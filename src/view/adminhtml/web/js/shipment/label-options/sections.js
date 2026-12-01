@@ -307,7 +307,9 @@ define([
                     return getCarrier() && getCarrier().cod;
                 },
                 getWarning: function () {
-                    return state.findIssues(['cod_amount', 'cod_bank_account_id', 'new_bank_account_number']);
+                    return state.findIssues(
+                        ['cod_amount', 'cod_return_type', 'cod_bank_account_id', 'new_bank_account_number']
+                    );
                 },
                 getSummary: function () {
                     if (!isFilled(values.cod_amount)) {

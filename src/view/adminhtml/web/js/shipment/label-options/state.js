@@ -205,6 +205,7 @@ define([
                     carriers_error: config.carriersError,
                     choices: {services: services},
                     price_format: config.priceFormat,
+                    allowed_entries: config.allowedEntries,
                     cod_collected: config.codCollected,
                     cod_remaining: config.codRemaining,
                     description_max_length: config.description.maxLength,

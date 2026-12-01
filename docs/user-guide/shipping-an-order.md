@@ -275,7 +275,8 @@ You can ship without anything stored in **Polkurier > Settings**:
 They're saved once Polkurier accepts the shipment. The first address, bank account or pack
 template you have becomes the default. Typing in a bank account, and each **Save** box, needs the
 permission for that list (see [Permissions](permissions.md)); without it, the screens don't offer
-them.
+them. A postal order is mailed to the sender's address, so cash on delivery paid out by postal
+order with a sender typed in needs the **Addresses** permission too.
 
 ## When you ship with another carrier or point
 

@@ -173,17 +173,25 @@ class NativeLabelPagePluginTest extends TestCase
         self::assertSame(['"Tuba" was saved to pack templates.'], $this->successes);
     }
 
-    public function testTheOptionsPostedGoOnTheMagentoShipment(): void
+    public function testTheOptionsPostedAndWhatTheAdminMayEnterGoOnTheMagentoShipment(): void
     {
         $this->params = [NativeLabelService::OPTIONS_PARAM => ['carrier_code' => 'DPD']];
         $request = $this->request();
-        $shipment = $this->createMock(Shipment::class);
+        $shipment = $this->createStub(Shipment::class);
         $shipment->method('getOrder')->willReturn($this->createOrder('polkurier_inpost_paczkomat'));
-        $shipment->expects(self::once())
-            ->method('setData')
-            ->with(NativeLabelService::FIELD_OPTIONS, ['carrier_code' => 'DPD']);
+        $set = [];
+        $shipment->method('setData')->willReturnCallback(function (string $key, mixed $value) use (&$set, $shipment) {
+            $set[$key] = $value;
 
-        $this->createPlugin([])->beforeCreate($this->createStub(LabelGenerator::class), $shipment, $request);
+            return $shipment;
+        });
+
+        $this->createPlugin(['Polkurier_Shipping::addresses'])
+            ->beforeCreate($this->createStub(LabelGenerator::class), $shipment, $request);
+
+        self::assertSame(['carrier_code' => 'DPD'], $set[NativeLabelService::FIELD_OPTIONS] ?? null);
+        self::assertTrue($set[NativeLabelService::FIELD_ALLOWED_ENTRIES]['postal_order_to_new_sender'] ?? null);
+        self::assertFalse($set[NativeLabelService::FIELD_ALLOWED_ENTRIES]['new_bank_account'] ?? null);
     }
 
     public function testAShipmentWithoutALabelIsLeftAlone(): void

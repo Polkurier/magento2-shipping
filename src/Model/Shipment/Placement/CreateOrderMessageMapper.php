@@ -9,6 +9,7 @@ namespace Polkurier\Shipping\Model\Shipment\Placement;
 
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Phrase;
 use Polkurier\Shipping\Api\AddressRepositoryInterface;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\AddressInterface;
@@ -41,6 +42,15 @@ use Polkurier\Webservice\Enum\Order\ShipmentTypeEnum;
  */
 readonly class CreateOrderMessageMapper
 {
+    /**
+     * In the map of what an admin may enter by hand
+     * ({@see \Polkurier\Shipping\Controller\Adminhtml\Shipment\Save::getManualEntryPermissions()}):
+     * whether cash on delivery may be paid out by postal order while the sender is typed in.
+     * Polkurier mails the money order to the order's sender, so that sender decides where the money
+     * goes, as a bank account number does.
+     */
+    public const string FIELD_POSTAL_ORDER_TO_NEW_SENDER = 'postal_order_to_new_sender';
+
     public function __construct(
         private SenderMapper $senderMapper,
         private AddressRepositoryInterface $addressRepository,
@@ -204,6 +214,27 @@ readonly class CreateOrderMessageMapper
     }
 
     /**
+     * Whether the draft's cash on delivery is paid out by postal order to a sender typed in.
+     */
+    public function isPostalOrderToNewSender(ShipmentDraftInterface $draft, int $storeId): bool
+    {
+        return $draft->isNewSender() && (float)$draft->getCodAmount() > 0
+            && $this->resolveCodReturnType($draft, $storeId) === CodReturnTypeEnum::PostOffice;
+    }
+
+    /**
+     * Why a postal order to a sender typed in is refused to an admin not allowed it
+     * ({@see self::FIELD_POSTAL_ORDER_TO_NEW_SENDER}).
+     */
+    public static function describePostalOrderNotAllowed(): Phrase
+    {
+        return __(
+            'A postal order is mailed to the sender\'s address, and you aren\'t allowed to enter one for it. '
+            . 'Choose one of your addresses as the sender, or another way to pay the cash on delivery out.',
+        );
+    }
+
+    /**
      * @throws LocalizedException
      */
     private function mapSender(ShipmentDraftInterface $draft, int $storeId): Address
@@ -268,8 +299,7 @@ readonly class CreateOrderMessageMapper
      */
     private function mapCod(ShipmentDraftInterface $draft, int $storeId): Cod
     {
-        $returnType = CodReturnTypeEnum::tryFrom((string)$draft->getCodReturnType())
-            ?? $this->configProvider->getDefaultCodReturnType($storeId);
+        $returnType = $this->resolveCodReturnType($draft, $storeId);
         $builder = $this->codBuilderFactory->create()
             ->setAmount(\round((float)$draft->getCodAmount(), 2))
             ->setType(
@@ -347,5 +377,14 @@ readonly class CreateOrderMessageMapper
         } catch (NoSuchEntityException) {
             throw new LocalizedException(__('The chosen address no longer exists.'));
         }
+    }
+
+    /**
+     * The draft's way of paying cash on delivery out, or the store's default when it names none.
+     */
+    private function resolveCodReturnType(ShipmentDraftInterface $draft, int $storeId): CodReturnTypeEnum
+    {
+        return CodReturnTypeEnum::tryFrom((string)$draft->getCodReturnType())
+            ?? $this->configProvider->getDefaultCodReturnType($storeId);
     }
 }

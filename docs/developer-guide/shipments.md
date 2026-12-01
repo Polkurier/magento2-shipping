@@ -462,7 +462,10 @@ to save it under (`polkurier_keep_as` in a package's params on Magento's packagi
 
 `keep_new_sender`, `keep_new_bank_account` and `keep_as` ask for them to be saved for later. The
 entries the admin isn't allowed to change are dropped, with a warning. A bank account typed in by
-an admin without `Polkurier_Shipping::bank_accounts` is refused, and nothing is placed.
+an admin without `Polkurier_Shipping::bank_accounts` is refused, and nothing is placed, and so is
+cash on delivery paid out by postal order to a sender typed in from one without
+`Polkurier_Shipping::addresses`: Polkurier mails the money order to the order's sender
+([`CreateOrderMessageMapper::isPostalOrderToNewSender()`](../../src/Model/Shipment/Placement/CreateOrderMessageMapper.php)).
 [`Shipment\Save::getManualEntryPermissions()`](../../src/Controller/Adminhtml/Shipment/Save.php)
 says what an admin may enter by hand. The screens get it (`allowed_entries` on the shipment form,
 `allowedEntries` on Magento's shipment pages), show the "A new bank account" choice and each keep

@@ -249,6 +249,27 @@ class CreateOrderMessageMapperTest extends TestCase
         $this->createMapper()->map($draft->setNewBankAccountNumber(' '), 1);
     }
 
+    public function testAPostalOrderToASenderTypedInIsToldApart(): void
+    {
+        $mapper = $this->createMapper();
+        $draft = $this->createDraft()->setNewSender(true)->setCodAmount(10)->setCodReturnType('PO');
+
+        self::assertTrue($mapper->isPostalOrderToNewSender($draft, 1));
+        self::assertFalse(
+            $mapper->isPostalOrderToNewSender((clone $draft)->setNewSender(false), 1),
+            'A stored sender.',
+        );
+        self::assertFalse(
+            $mapper->isPostalOrderToNewSender((clone $draft)->setCodAmount(0), 1),
+            'No cash on delivery.',
+        );
+        self::assertFalse($mapper->isPostalOrderToNewSender((clone $draft)->setCodReturnType('MB'), 1));
+        self::assertTrue(
+            $this->createMapper(codReturnType: 'PO')->isPostalOrderToNewSender($draft->setCodReturnType(null), 1),
+            'The store\'s default when the draft names no way.',
+        );
+    }
+
     public function testTheCollectionWindowGoesAsPolishTimeWhateverPhpsZone(): void
     {
         // Magento runs PHP in UTC; the module's serializer writes dates in Polish time.
@@ -476,9 +497,11 @@ class CreateOrderMessageMapperTest extends TestCase
 
     /**
      * @param string[] $flags the switched-on settings; by default, the shipping origin fallback
+     * @param string $codReturnType the store's default way of paying cash on delivery out
      */
     private function createMapper(
         array $flags = [ConfigProvider::XML_PATH_USE_ORIGIN_ADDRESS],
+        string $codReturnType = 'BA',
     ): CreateOrderMessageMapper
     {
         $scopeConfig = $this->createStub(ScopeConfigInterface::class);
@@ -498,7 +521,7 @@ class CreateOrderMessageMapperTest extends TestCase
             ['trans_email/ident_general/email', 'store', 1, 'sklep@example.com'],
             [ConfigProvider::XML_PATH_SENDER_EMAIL, 'store', 1, 'general'],
             [ConfigProvider::XML_PATH_DEFAULT_COD_TYPE, 'store', 1, 'S'],
-            [ConfigProvider::XML_PATH_DEFAULT_COD_RETURN_TYPE, 'store', 1, 'BA'],
+            [ConfigProvider::XML_PATH_DEFAULT_COD_RETURN_TYPE, 'store', 1, $codReturnType],
         ]);
         $scopeConfig->method('isSetFlag')->willReturnCallback(
             static fn(string $path): bool => \in_array($path, $flags, true),

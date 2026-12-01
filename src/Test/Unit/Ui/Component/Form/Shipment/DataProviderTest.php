@@ -64,7 +64,13 @@ class DataProviderTest extends TestCase
         $data = $this->createProvider()->getData()[15];
 
         self::assertSame(
-            ['new_bank_account' => true, 'keep_new_bank_account' => true, 'keep_new_sender' => true, 'keep_as' => true],
+            [
+                'new_bank_account' => true,
+                'keep_new_bank_account' => true,
+                'postal_order_to_new_sender' => true,
+                'keep_new_sender' => true,
+                'keep_as' => true,
+            ],
             $data['allowed_entries'],
         );
         self::assertSame($data['allowed_entries'], $this->filtered);
@@ -85,6 +91,7 @@ class DataProviderTest extends TestCase
         $none = [
             'new_bank_account' => false,
             'keep_new_bank_account' => false,
+            'postal_order_to_new_sender' => false,
             'keep_new_sender' => false,
             'keep_as' => false,
         ];

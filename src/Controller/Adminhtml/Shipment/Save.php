@@ -23,13 +23,16 @@ use Polkurier\Shipping\Controller\Adminhtml\Packtemplate\Save as PackTemplateSav
 use Polkurier\Shipping\Controller\Adminhtml\ReadsPostDataTrait;
 use Polkurier\Shipping\Model\Admin\FlashMessageCollectorFactory;
 use Polkurier\Shipping\Model\Shipment\Draft\DraftHydrator;
+use Polkurier\Shipping\Model\Shipment\OrderLoader;
+use Polkurier\Shipping\Model\Shipment\Placement\CreateOrderMessageMapper;
 use Polkurier\Shipping\Model\Shipment\Placement\ManualEntrySaver;
 use Polkurier\Shipping\Model\Shipment\Placement\RejectedDraftStorage;
 
 /**
  * Places the Polkurier order from the shipment form. Only an admin allowed to change the bank accounts
- * may type in a bank account number. Senders and parcels typed in are kept as addresses or pack
- * templates only if the admin is allowed to change that list.
+ * may type in a bank account number, and only one allowed to change the addresses may have cash on
+ * delivery paid out by postal order to a sender typed in. Senders and parcels typed in are kept as
+ * addresses or pack templates only if the admin is allowed to change that list.
  */
 class Save extends Action implements HttpPostActionInterface
 {
@@ -45,6 +48,8 @@ class Save extends Action implements HttpPostActionInterface
         private readonly RejectedDraftStorage $rejectedDraftStorage,
         private readonly ManualEntrySaver $manualEntrySaver,
         private readonly FlashMessageCollectorFactory $flashMessageCollectorFactory,
+        private readonly OrderLoader $orderLoader,
+        private readonly CreateOrderMessageMapper $createOrderMessageMapper,
     ) {
         parent::__construct($context);
     }
@@ -57,6 +62,12 @@ class Save extends Action implements HttpPostActionInterface
         $allowed = self::getManualEntryPermissions($this->_authorization);
         if ($draft->isNewBankAccount() && !$allowed[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT]) {
             return $this->refuse($orderId, $draft, (string)BankAccountSave::describeTypingNotAllowed());
+        }
+        $order = $this->orderLoader->find($orderId);
+        if ($order !== null && !$allowed[CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER]
+            && $this->createOrderMessageMapper->isPostalOrderToNewSender($draft, (int)$order->getStoreId())
+        ) {
+            return $this->refuse($orderId, $draft, (string)CreateOrderMessageMapper::describePostalOrderNotAllowed());
         }
 
         try {
@@ -93,19 +104,22 @@ class Save extends Action implements HttpPostActionInterface
 
     /**
      * What an admin may enter by hand on the shipment screens, by draft field: a bank account typed
-     * in ({@see BankAccountSave::describeTypingNotAllowed()}), and keeping a sender, bank account or
-     * parcel typed in, which needs the right to change that list.
+     * in ({@see BankAccountSave::describeTypingNotAllowed()}), a postal order to a sender typed in
+     * ({@see CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER}), and keeping a sender, bank
+     * account or parcel typed in, which needs the right to change that list.
      *
      * @return array<string, bool>
      */
     public static function getManualEntryPermissions(AuthorizationInterface $authorization): array
     {
         $bankAccounts = $authorization->isAllowed(BankAccountSave::ADMIN_RESOURCE);
+        $addresses = $authorization->isAllowed(AddressSave::ADMIN_RESOURCE);
 
         return [
             ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT => $bankAccounts,
             ShipmentDraftInterface::FIELD_KEEP_NEW_BANK_ACCOUNT => $bankAccounts,
-            ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER => $authorization->isAllowed(AddressSave::ADMIN_RESOURCE),
+            CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER => $addresses,
+            ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER => $addresses,
             PackInterface::FIELD_KEEP_AS => $authorization->isAllowed(PackTemplateSave::ADMIN_RESOURCE),
         ];
     }

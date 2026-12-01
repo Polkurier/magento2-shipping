@@ -695,6 +695,7 @@
 "Account ending %1","Account ending %1"
 """%1"" wasn't saved to %2: you aren't allowed to change them.","""%1"" wasn't saved to %2: you aren't allowed to change them."
 """%1"" wasn't saved to %2: %3","""%1"" wasn't saved to %2: %3"
+"You aren't allowed to enter a bank account number. Choose one of the bank accounts, or ask someone who manages them to add the account.","You aren't allowed to enter a bank account number. Choose one of the bank accounts, or ask someone who manages them to add the account."
 """%1"" was saved to %2 in Magento, but not in Polkurier: %3","""%1"" was saved to %2 in Magento, but not in Polkurier: %3"
 """%1"" was saved to %2 in Magento. It goes to Polkurier once you confirm it there with the code or your security PIN.","""%1"" was saved to %2 in Magento. It goes to Polkurier once you confirm it there with the code or your security PIN."
 """%1"" was saved to %2.","""%1"" was saved to %2."

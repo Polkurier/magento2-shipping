@@ -461,10 +461,17 @@ fields flat next to the recipient's (`new_sender_*`, listed in `NEW_SENDER_FIELD
 to save it under (`polkurier_keep_as` in a package's params on Magento's packaging window).
 
 `keep_new_sender`, `keep_new_bank_account` and `keep_as` ask for them to be saved for later. The
-entries the admin isn't allowed to change are dropped, with a warning. Once Polkurier has accepted
-the order, each entry is saved as if on its settings page, so it's pushed to Polkurier the same way.
-A save that fails never undoes the shipment. The default draft starts with a typed-in sender when
-there's no address to fall back on, and with a typed-in account when cash on delivery has no
-account to go to; both are marked to be kept.
+entries the admin isn't allowed to change are dropped, with a warning. A bank account typed in by
+an admin without `Polkurier_Shipping::bank_accounts` is refused, and nothing is placed.
+[`Shipment\Save::getManualEntryPermissions()`](../../src/Controller/Adminhtml/Shipment/Save.php)
+says what an admin may enter by hand. The screens get it (`allowed_entries` on the shipment form,
+`allowedEntries` on Magento's shipment pages), show the "A new bank account" choice and each keep
+box only where it's allowed, and pass their values through
+[`ScreenDataProvider::removeNotAllowed()`](../../src/Model/Shipment/Screen/ScreenDataProvider.php).
+
+Once Polkurier has accepted the order, each entry is saved as if on its settings page, so it's
+pushed to Polkurier the same way. A save that fails never undoes the shipment. The default draft
+starts with a typed-in sender when there's no address to fall back on, and with a typed-in account
+when cash on delivery has no account to go to; both are marked to be kept.
 
 Next: [Shipping labels in Magento](magento-labels.md)

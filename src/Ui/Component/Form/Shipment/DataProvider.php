@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Polkurier\Shipping\Ui\Component\Form\Shipment;
 
 use Magento\Framework\App\RequestInterface;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\UrlInterface;
 use Magento\Sales\Helper\Data as SalesData;
 use Magento\Sales\Model\Order;
@@ -23,6 +24,7 @@ use Polkurier\Shipping\Controller\Adminhtml\Shipment\Calculate as ShipmentCalcul
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\CollectivePickup as ShipmentCollectivePickup;
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\Pack as ShipmentPack;
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\PickupTimes as ShipmentPickupTimes;
+use Polkurier\Shipping\Controller\Adminhtml\Shipment\Save as ShipmentSave;
 use Polkurier\Shipping\Model\Admin\Formatter;
 use Polkurier\Shipping\Model\Carrier\CarrierNoticeProvider;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
@@ -86,6 +88,7 @@ class DataProvider extends FormDataProvider
         private readonly ConfigProvider $configProvider,
         private readonly SalesData $salesData,
         private readonly AdminMapConfigProvider $adminMapConfigProvider,
+        private readonly AuthorizationInterface $authorization,
         array $meta = [],
         array $data = [],
     ) {
@@ -118,7 +121,7 @@ class DataProvider extends FormDataProvider
             'cod',
             ShipmentDraftInterface::FIELD_COD_BANK_ACCOUNT_ID,
             'options',
-            $this->shipmentOptionsProvider->getBankAccountChoices(),
+            $this->shipmentOptionsProvider->getBankAccountChoices($this->canTypeBankAccount()),
         );
         self::setFieldConfig(
             $meta,
@@ -175,6 +178,9 @@ class DataProvider extends FormDataProvider
                 ?->getDraft() ?? [],
             $this->rejectedDraftStorage->take($orderId) ?? [],
         );
+        // Whoever filled them in, the screen offers none of what this admin isn't allowed.
+        $data['allowed_entries'] = ShipmentSave::getManualEntryPermissions($this->authorization);
+        $data = $this->screenDataProvider->removeNotAllowed($data, $data['allowed_entries']);
 
         $data['order_id'] = $orderId;
         $data['order_increment_id'] = $order->getIncrementId();
@@ -493,11 +499,18 @@ class DataProvider extends FormDataProvider
             ShipmentDraftInterface::FIELD_COD_TYPE => (object)$this->codTypes->toArray(),
             ShipmentDraftInterface::FIELD_COD_RETURN_TYPE => (object)$this->codReturnTypes->toArray(),
             ShipmentDraftInterface::FIELD_COD_BANK_ACCOUNT_ID => $labels(
-                $this->shipmentOptionsProvider->getBankAccountChoices(),
+                $this->shipmentOptionsProvider->getBankAccountChoices($this->canTypeBankAccount()),
             ),
             ShipmentDraftInterface::FIELD_SERVICES => (object)$this->services->toArray(),
             ShipmentDraftInterface::FIELD_PICKUP_MODE => (object)$this->pickupModes->toArray(),
         ];
+    }
+
+    private function canTypeBankAccount(): bool
+    {
+        $allowed = ShipmentSave::getManualEntryPermissions($this->authorization);
+
+        return $allowed[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT];
     }
 
     /**

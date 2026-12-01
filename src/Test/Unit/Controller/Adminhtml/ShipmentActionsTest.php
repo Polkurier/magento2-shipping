@@ -113,6 +113,24 @@ class ShipmentActionsTest extends AdminActionTestCase
         self::assertTrue($this->kept[ShipmentDraftInterface::FIELD_SHIPPING_INCLUDED]);
     }
 
+    public function testABankAccountTypedInIsRefusedToWhoMayNotChangeTheBankAccounts(): void
+    {
+        $this->post = ['order_id' => '29'];
+        $this->denied = ['Polkurier_Shipping::bank_accounts'];
+        $draft = (new Draft())->setNewBankAccount(true)->setNewBankAccountNumber('11 2222 3333 4444 5555 6666 7777');
+        $management = $this->createMock(ShipmentManagementInterface::class);
+        $management->expects(self::never())->method('create');
+
+        $this->save($management, $draft)->execute();
+
+        self::assertSame(['*/*/create', ['order_id' => 29]], $this->redirect);
+        self::assertSame([
+            'You aren\'t allowed to enter a bank account number. Choose one of the bank accounts, '
+            . 'or ask someone who manages them to add the account.',
+        ], $this->messages['error']);
+        self::assertSame(29, $this->kept['order_id'] ?? null, 'The screen opens again with what was entered.');
+    }
+
     public function testWhatTheAdminMayNotChangeIsntKept(): void
     {
         $this->post = ['order_id' => '29'];

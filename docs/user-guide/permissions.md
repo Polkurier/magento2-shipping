@@ -28,9 +28,10 @@ role may open. The module's other permissions are under **Polkurier**:
     - **Cash on delivery payouts**: see payouts.
       - **Request payouts**: request and cancel payouts.
   - **Settings**
-    - **Addresses**: manage addresses.
-    - **Bank accounts**: manage bank accounts.
-    - **Pack templates**: manage pack templates.
+    - **Addresses**: manage addresses, and save a sender typed in on a shipment.
+    - **Bank accounts**: manage bank accounts, and type in an account number that isn't one of
+      them, for cash on delivery or a payout. A number typed in decides where the money goes.
+    - **Pack templates**: manage pack templates, and save a parcel typed in as one.
 
 **Orders** in the Polkurier menu opens Magento's orders list, so it needs Magento's own **Sales >
 Operations > Orders**.

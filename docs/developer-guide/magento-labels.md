@@ -81,8 +81,11 @@ its shipment, so `shipment_id` isn't set yet at that point.
 
 ## Permissions
 
-A label request from an admin without `Magento_Sales::ship` gets an error. An admin
-without `Polkurier_Shipping::pack_templates` loses the packages' pack template names, with a warning.
+A label request from an admin without `Magento_Sales::ship` gets an error, and so does one with a
+bank account number typed in from an admin without `Polkurier_Shipping::bank_accounts`: either the
+`new` choice or a number alone, which the order's defaults would otherwise take as typed in. An
+admin without `Polkurier_Shipping::addresses` loses keeping the sender typed in, and one without
+`Polkurier_Shipping::pack_templates` the packages' pack template names, each with a warning.
 See [Admin UI](admin-ui.md#permissions) for the other resources.
 
 ## The options on the New Shipment page

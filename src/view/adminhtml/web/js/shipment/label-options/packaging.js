@@ -38,8 +38,9 @@ define([
      * template, so the column is added there once.
      *
      * @param {Array<Object>} templates
+     * @param {Boolean} canKeep whether a package can be saved as a pack template
      */
-    function addTemplateChoice(templates) {
+    function addTemplateChoice(templates, canKeep) {
         const table = $('#package_template table').first(),
             type = table.find('th.col-type, td.col-type');
 
@@ -60,7 +61,7 @@ define([
             select.append(option);
         });
         type.first().before($('<th class="col-polkurier-template"/>').text($t('Pack template')));
-        type.last().before($('<td class="col-polkurier-template"/>').append(select, keepChoice()));
+        type.last().before($('<td class="col-polkurier-template"/>').append(select, canKeep ? keepChoice() : []));
     }
 
     /**
@@ -522,8 +523,9 @@ define([
          * @param {Array<Object>} templates the pack templates with a size
          * @param {String} mode the parcel weight setting: 'products' or 'template'
          * @param {Object|null} autoPack where the items are packed automatically, null where not
+         * @param {Boolean} canKeep whether a package can be saved as a pack template
          */
-        init: function (templates, mode, autoPack) {
+        init: function (templates, mode, autoPack, canKeep) {
             $(document).on('change', '#packages_content select.polkurier-pack-template', function () {
                 applyTemplate(this, templates, mode);
                 toggleKeep($(this).closest('[id^=package_block]'));
@@ -538,7 +540,7 @@ define([
                 offerAutoPack(autoPack, templates, mode);
             }
             switchPackagesToMetric();
-            addTemplateChoice(templates);
+            addTemplateChoice(templates, canKeep);
             catchUp(templates, mode);
         }
     };

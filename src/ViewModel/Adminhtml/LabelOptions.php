@@ -114,6 +114,7 @@ class LabelOptions implements ArgumentInterface, ResetAfterRequestInterface
 
         return (string)$this->json->serialize([
             'templates' => $this->screenDataProvider->getTemplates(),
+            'allowedEntries' => ShipmentSave::getManualEntryPermissions($this->authorization),
             'parcelWeight' => $order !== null
                 ? $this->configProvider->getParcelWeight((int)$order->getStoreId())->value
                 : 'products',
@@ -162,7 +163,11 @@ class LabelOptions implements ArgumentInterface, ResetAfterRequestInterface
         $shipped = $existing !== null
             ? $this->nativeShipmentService->getShipmentQuantities($order, (int)$existing->getId())
             : null;
-        $values = $this->screenDataProvider->getDefaultValues($order, $shipped);
+        $allowed = ShipmentSave::getManualEntryPermissions($this->authorization);
+        $values = $this->screenDataProvider->removeNotAllowed(
+            $this->screenDataProvider->getDefaultValues($order, $shipped),
+            $allowed,
+        );
         $amounts = $this->screenDataProvider->getAmounts($order);
         $point = $this->screenDataProvider->describeRecipientPoint(
             (int)$order->getEntityId(),
@@ -176,6 +181,7 @@ class LabelOptions implements ArgumentInterface, ResetAfterRequestInterface
             'existingShipment' => $existing !== null,
             'shippedQtys' => (object)($shipped ?? []),
             'fields' => NativeLabelService::OPTION_FIELDS,
+            'allowedEntries' => $allowed,
             'values' => (object)\array_intersect_key($values, \array_flip(NativeLabelService::OPTION_FIELDS)),
             'priceFormat' => $this->formatter->getPriceFormat(),
             'grandTotal' => $amounts['grand_total'],
@@ -224,7 +230,9 @@ class LabelOptions implements ArgumentInterface, ResetAfterRequestInterface
                 ShipmentDraftInterface::FIELD_COD_TYPE => $this->codTypes->toOptionArray(),
                 ShipmentDraftInterface::FIELD_COD_RETURN_TYPE => $this->codReturnTypes->toOptionArray(),
                 ShipmentDraftInterface::FIELD_COD_BANK_ACCOUNT_ID
-                    => $this->shipmentOptionsProvider->getBankAccountChoices(),
+                    => $this->shipmentOptionsProvider->getBankAccountChoices(
+                        $allowed[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT],
+                    ),
                 ShipmentDraftInterface::FIELD_PICKUP_MODE => $this->pickupModes->toOptionArray(),
             ],
         ]);

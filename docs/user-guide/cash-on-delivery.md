@@ -58,7 +58,8 @@ out, account, number of shipments and status.
    starts with the shipments whose money is in the money box, as of their last status update.
    Leave it empty to pay out everything available.
 2. **Payout by**: bank transfer or postal order. For a transfer, choose the **Bank account**, or
-   **Another account number** and type it in.
+   **Another account number** and type it in. Typing one in needs the **Bank accounts**
+   permission (see [Permissions](permissions.md)).
 3. **Fee paid**: how the payout fee is paid, for example from the money box or on your invoice.
 4. Click **Request the payout**. Polkurier sends you a confirmation code by text message. Enter it
    in the **Confirm the payout** window, with your security PIN if your account uses one, and

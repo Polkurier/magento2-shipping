@@ -10,6 +10,8 @@ namespace Polkurier\Shipping\Model\Shipment\Screen;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Model\Order;
 use Polkurier\Shipping\Api\AddressRepositoryInterface;
+use Polkurier\Shipping\Api\Data\ShipmentDraft\PackInterface;
+use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
 use Polkurier\Shipping\Api\OrderPointRepositoryInterface;
 use Polkurier\Shipping\Api\PackTemplateRepositoryInterface;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
@@ -136,6 +138,44 @@ readonly class ScreenDataProvider
         } catch (LocalizedException) {
             return [];
         }
+    }
+
+    /**
+     * The screen's values without the choices the admin isn't allowed: a bank account typed in, and
+     * keeping a sender, bank account or parcels typed in.
+     *
+     * @param array<string, mixed> $values as {@see DraftHydrator::convertToArray()} gives them
+     * @param array<string, bool> $allowed by draft field, as
+     *     {@see \Polkurier\Shipping\Controller\Adminhtml\Shipment\Save::getManualEntryPermissions()} gives them
+     *
+     * @return array<string, mixed>
+     */
+    public function removeNotAllowed(array $values, array $allowed): array
+    {
+        if (!($allowed[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT] ?? false)) {
+            if (($values[ShipmentDraftInterface::FIELD_COD_BANK_ACCOUNT_ID] ?? null) === ShipmentDraftInterface::NEW) {
+                $values[ShipmentDraftInterface::FIELD_COD_BANK_ACCOUNT_ID] = null;
+            }
+            $values[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT_NUMBER] = '';
+            $values[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT_NAME] = '';
+        }
+        if (!($allowed[ShipmentDraftInterface::FIELD_KEEP_NEW_BANK_ACCOUNT] ?? false)) {
+            $values[ShipmentDraftInterface::FIELD_KEEP_NEW_BANK_ACCOUNT] = false;
+        }
+        if (!($allowed[ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER] ?? false)) {
+            $values[ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER] = false;
+        }
+        if (!($allowed[PackInterface::FIELD_KEEP_AS] ?? false)
+            && \is_array($values[ShipmentDraftInterface::FIELD_PACKS] ?? null)
+        ) {
+            foreach ($values[ShipmentDraftInterface::FIELD_PACKS] as $key => $pack) {
+                if (\is_array($pack)) {
+                    $values[ShipmentDraftInterface::FIELD_PACKS][$key][PackInterface::FIELD_KEEP_AS] = '';
+                }
+            }
+        }
+
+        return $values;
     }
 
     /**

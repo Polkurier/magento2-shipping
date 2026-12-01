@@ -9,6 +9,7 @@ namespace Polkurier\Shipping\Model\Shipment\Placement;
 
 use Magento\Framework\Data\Collection\AbstractDb;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
+use Magento\Framework\Phrase;
 use Polkurier\Shipping\Api\Data\AddressInterface;
 use Polkurier\Shipping\Api\Data\BankAccountInterface;
 use Polkurier\Shipping\Api\Data\PackTemplateInterface;
@@ -111,6 +112,19 @@ class ManualEntrySaver implements ResetAfterRequestInterface
     public function _resetState(): void
     {
         $this->flashMessageCollector = $this->flashMessageCollectorFactory->create();
+    }
+
+    /**
+     * The warning that an entry typed in wasn't kept, the admin not being allowed to change the list
+     * it would go to.
+     */
+    public static function describeNotAllowed(string $name, \Stringable $list): Phrase
+    {
+        return __(
+            '"%1" wasn\'t saved to %2: you aren\'t allowed to change them.',
+            $name,
+            \mb_strtolower((string)$list),
+        );
     }
 
     /**

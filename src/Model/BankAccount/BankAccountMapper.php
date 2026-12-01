@@ -86,4 +86,18 @@ readonly class BankAccountMapper
     {
         return (string)\preg_replace('/\s+/', '', $typed);
     }
+
+    /**
+     * Whether two numbers are the same account, written with or without spaces and the country code.
+     */
+    public static function isSameNumber(string $one, string $other): bool
+    {
+        $digits = static fn(string $number): string => (string)\preg_replace(
+            '/^PL/i',
+            '',
+            self::normalizeNumber($number),
+        );
+
+        return $digits($one) !== '' && $digits($one) === $digits($other);
+    }
 }

@@ -79,7 +79,8 @@ Required:
 | `magento/module-catalog`, `-eav` | the product dimensions automatic packing uses |
 | `magento/module-backend`, `-config`, `-ui`, `-store`, `-directory`, `-media-storage` | admin screens, settings, grids, carrier logos |
 | `monolog/monolog`, `psr/log` | the module's log (see [Logging](logging.md)); works with both Monolog 2 (Magento 2.4.7) and 3 |
-| `symfony/serializer`, `symfony/cache`, `psr/http-message` | the SDK's serializer and its cache, and the requests it logs |
+| `symfony/cache` | the cache of the SDK's serializer |
+| `psr/http-message` | the HTTP status of a failed call, read from the SDK's exceptions |
 | `composer-runtime-api` | the installed versions: the SDK's, which keys the cached SDK objects, and the module's own, which it reports to Polkurier |
 
 Suggested, not required:

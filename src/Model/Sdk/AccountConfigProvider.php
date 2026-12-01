@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\Sdk;
 
-use Magento\Framework\Module\PackageInfo;
+use Composer\InstalledVersions;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Webservice\Api\ConfigInterface;
@@ -23,11 +23,15 @@ use Polkurier\Webservice\Dto\Request\AuthorizationMessageFactory;
 readonly class AccountConfigProvider implements ConfigProviderInterface
 {
     public const string PLATFORM = 'magento2';
-    public const string MODULE_NAME = 'Polkurier_Shipping';
+    public const string PACKAGE = 'polkurier/magento2-shipping';
+
+    /**
+     * The module's version in a copy Composer didn't install, such as one in app/code.
+     */
+    public const string UNKNOWN_VERSION = 'unknown';
 
     public function __construct(
         private ConfigProvider $configProvider,
-        private PackageInfo $packageInfo,
         private LogFilesDirectoryResolver $logFilesDirectoryResolver,
         private DateTime $dateTime,
         private SdkConfigFactory $sdkConfigFactory,
@@ -45,7 +49,7 @@ readonly class AccountConfigProvider implements ConfigProviderInterface
                 'login' => $this->configProvider->getLogin(),
             ]),
             'platform' => self::PLATFORM,
-            'platformVersion' => (string)($this->packageInfo->getVersion(self::MODULE_NAME) ?: '1.0.0'),
+            'platformVersion' => self::getModuleVersion(),
             'apiUrl' => $this->configProvider->getApiUrl(),
             'apiTimeout' => $this->maxTimeout !== null
                 ? \min($this->configProvider->getTimeout(), $this->maxTimeout)
@@ -61,5 +65,17 @@ readonly class AccountConfigProvider implements ConfigProviderInterface
                 $this->dateTime->gmtTimestamp(),
             ),
         ]);
+    }
+
+    /**
+     * The module's version as Composer installed it: a release ("1.0.1") or a branch ("dev-develop").
+     */
+    private static function getModuleVersion(): string
+    {
+        try {
+            return InstalledVersions::getPrettyVersion(self::PACKAGE) ?? self::UNKNOWN_VERSION;
+        } catch (\OutOfBoundsException) {
+            return self::UNKNOWN_VERSION;
+        }
     }
 }

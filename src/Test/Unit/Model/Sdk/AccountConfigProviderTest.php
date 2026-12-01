@@ -7,10 +7,10 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Test\Unit\Model\Sdk;
 
+use Composer\InstalledVersions;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Encryption\EncryptorInterface;
-use Magento\Framework\Module\PackageInfo;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -127,7 +127,13 @@ class AccountConfigProviderTest extends TestCase
         $config = $this->createProvider()->getConfig();
 
         self::assertSame(AccountConfigProvider::PLATFORM, $config->getPlatform());
-        self::assertSame('1.2.3', $config->getPlatformVersion());
+        self::assertSame(
+            InstalledVersions::isInstalled(AccountConfigProvider::PACKAGE)
+                ? InstalledVersions::getPrettyVersion(AccountConfigProvider::PACKAGE)
+                : AccountConfigProvider::UNKNOWN_VERSION,
+            $config->getPlatformVersion(),
+            'The version Composer installed, whichever this run has.',
+        );
         self::assertSame(
             Config::SANDBOX_API_URL,
             $config->getApiUrl(),
@@ -153,12 +159,8 @@ class AccountConfigProviderTest extends TestCase
 
     private function createProvider(?int $maxTimeout = null): AccountConfigProvider
     {
-        $packageInfo = $this->createStub(PackageInfo::class);
-        $packageInfo->method('getVersion')->willReturn('1.2.3');
-
         return new AccountConfigProvider(
             $this->createConfig(),
-            $packageInfo,
             new LogFilesDirectoryResolver(self::createDirectoryList()),
             new FixedDateTime((int)\strtotime('2026-10-06 07:00:00 UTC')),
             NewingObjectManager::createFactory(SdkConfigFactory::class),

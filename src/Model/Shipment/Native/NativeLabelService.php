@@ -22,6 +22,7 @@ use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\Shipment\DocumentService;
 use Polkurier\Shipping\Model\Shipment\Draft\DefaultDraftBuilder;
 use Polkurier\Shipping\Model\Shipment\Draft\DraftHydrator;
+use Polkurier\Shipping\Model\Shipment\Placement\CreateOrderMessageMapper;
 use Polkurier\Shipping\Model\Shipment\Placement\PlacementService;
 use Polkurier\Shipping\Model\Shipment\ShipmentFinder;
 
@@ -37,8 +38,8 @@ use Polkurier\Shipping\Model\Shipment\ShipmentFinder;
  *
  * Magento's shipment pages ask the carrier without saying which order they're for, and post the
  * options with the request; {@see \Polkurier\Shipping\Plugin\Adminhtml\NativeLabelPagePlugin}
- * answers for the order, and puts the options on the Magento shipment (FIELD_OPTIONS) before the
- * label is asked for.
+ * answers for the order, and puts the options (FIELD_OPTIONS) and what the admin may enter by hand
+ * (FIELD_ALLOWED_ENTRIES) on the Magento shipment before the label is asked for.
  */
 class NativeLabelService implements ResetAfterRequestInterface
 {
@@ -64,6 +65,13 @@ class NativeLabelService implements ResetAfterRequestInterface
      * carried them under OPTIONS_PARAM.
      */
     public const string FIELD_OPTIONS = 'polkurier_label_options';
+
+    /**
+     * Data key on the Magento shipment: what the admin may enter by hand, as
+     * {@see \Polkurier\Shipping\Controller\Adminhtml\Shipment\Save::getManualEntryPermissions()} says;
+     * what it doesn't name isn't allowed.
+     */
+    public const string FIELD_ALLOWED_ENTRIES = 'polkurier_allowed_entries';
 
     /**
      * Request parameter carrying the options set on the shipment page.
@@ -122,6 +130,7 @@ class NativeLabelService implements ResetAfterRequestInterface
         private readonly TrackFactory $trackFactory,
         private readonly Logger $logger,
         private readonly DataObjectFactory $dataObjectFactory,
+        private readonly CreateOrderMessageMapper $createOrderMessageMapper,
     ) {}
 
     /**
@@ -192,6 +201,13 @@ class NativeLabelService implements ResetAfterRequestInterface
             $this->getOptions($magentoShipment),
         );
         $draft = $this->draftHydrator->createFromArray($data);
+        // Checked on the draft as it's placed: the options are laid over the order's defaults.
+        $allowed = (array)$magentoShipment->getData(self::FIELD_ALLOWED_ENTRIES);
+        if (!($allowed[CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER] ?? false)
+            && $this->createOrderMessageMapper->isPostalOrderToNewSender($draft, (int)$order->getStoreId())
+        ) {
+            throw new LocalizedException(CreateOrderMessageMapper::describePostalOrderNotAllowed());
+        }
         $packs = $this->nativeLabelPackageMapper->mapToPacks($packages);
         // Magento's packaging window ships no item twice; this checks what's posted.
         $this->nativeShipmentService->assertPacked($order, $packs, $qtys);

@@ -83,7 +83,11 @@ its shipment, so `shipment_id` isn't set yet at that point.
 
 A label request from an admin without `Magento_Sales::ship` gets an error, and so does one with a
 bank account number typed in from an admin without `Polkurier_Shipping::bank_accounts`: either the
-`new` choice or a number alone, which the order's defaults would otherwise take as typed in. An
+`new` choice or a number alone, which the order's defaults would otherwise take as typed in. A
+postal order to a sender typed in, from an admin without `Polkurier_Shipping::addresses`, is
+refused by [`NativeLabelService`](../../src/Model/Shipment/Native/NativeLabelService.php) on the
+draft it places, the options laid over the defaults: the plugin puts what the admin may enter by
+hand on the Magento shipment. An
 admin without `Polkurier_Shipping::addresses` loses keeping the sender typed in, and one without
 `Polkurier_Shipping::pack_templates` the packages' pack template names, each with a warning.
 See [Admin UI](admin-ui.md#permissions) for the other resources.

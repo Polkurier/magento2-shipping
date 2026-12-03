@@ -31,8 +31,9 @@ use Polkurier\Shipping\Model\Shipment\Placement\ManualEntrySaver;
  * What Magento's shipment pages know and the label flow needs, for orders placed with a Polkurier
  * method ({@see NativeLabelService}):
  *
- * - the options posted with the label request, put on the Magento shipment for the carrier
- *   ({@see LabelGenerator::create()}, which has both);
+ * - the options posted with the label request, and what the admin may enter by hand, put on the
+ *   Magento shipment for the carrier ({@see LabelGenerator::create()}, which has both); a postal
+ *   order to a sender typed in is refused there, on the draft as it's placed;
  * - the permissions behind the label, on Magento's {@see \Magento\Shipping\Controller\Adminhtml\Order\Shipment\Save}
  *   (with a label) and {@see CreateLabel} (a label for a shipment made without one, given by its
  *   id). Both answer the packaging window in JSON and check only Magento's own permissions. Asking
@@ -95,8 +96,14 @@ readonly class NativeLabelPagePlugin
     public function beforeCreate(LabelGenerator $subject, Shipment $shipment, RequestInterface $request): null
     {
         $options = $request->getParam(NativeLabelService::OPTIONS_PARAM);
-        if (\is_array($options) && Polkurier::isOrderOf($shipment->getOrder())) {
-            $shipment->setData(NativeLabelService::FIELD_OPTIONS, $options);
+        if (Polkurier::isOrderOf($shipment->getOrder())) {
+            if (\is_array($options)) {
+                $shipment->setData(NativeLabelService::FIELD_OPTIONS, $options);
+            }
+            $shipment->setData(
+                NativeLabelService::FIELD_ALLOWED_ENTRIES,
+                ShipmentSave::getManualEntryPermissions($this->authorization),
+            );
         }
 
         return null;

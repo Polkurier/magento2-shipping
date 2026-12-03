@@ -120,8 +120,13 @@ class LabelOptionsTest extends TestCase
         $config = (array)\json_decode($this->createViewModel()->getJsConfig(), true);
         $packaging = (array)\json_decode($this->createViewModel()->getPackagingConfig(), true);
 
-        $none = ['new_bank_account' => false, 'keep_new_bank_account' => false, 'keep_new_sender' => false,
-            'keep_as' => false];
+        $none = [
+            'new_bank_account' => false,
+            'keep_new_bank_account' => false,
+            'postal_order_to_new_sender' => false,
+            'keep_new_sender' => false,
+            'keep_as' => false,
+        ];
         self::assertSame($none, $this->filtered, 'The default values are cleared of what isn\'t allowed.');
         self::assertSame($none, $config['allowedEntries']);
         self::assertSame($none, $packaging['allowedEntries']);

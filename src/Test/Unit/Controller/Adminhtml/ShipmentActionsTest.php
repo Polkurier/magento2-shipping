@@ -37,6 +37,7 @@ use Polkurier\Shipping\Model\Shipment\OrderLoader;
 use Polkurier\Shipping\Model\Shipment\Packing\AutoPacker;
 use Polkurier\Shipping\Model\Shipment\Packing\ItemDimensionsProvider;
 use Polkurier\Shipping\Model\Shipment\PickupService;
+use Polkurier\Shipping\Model\Shipment\Placement\CreateOrderMessageMapper;
 use Polkurier\Shipping\Model\Shipment\Placement\ManualEntrySaver;
 use Polkurier\Shipping\Model\Shipment\Placement\RejectedDraftStorage;
 use Polkurier\Shipping\Model\Shipment\Valuation\OrderAmountCalculator;
@@ -66,6 +67,11 @@ class ShipmentActionsTest extends AdminActionTestCase
      * @var array<string, mixed>|null
      */
     private ?array $kept = null;
+
+    /**
+     * Whether the draft pays cash on delivery out by postal order to a sender typed in.
+     */
+    private bool $postalOrderToNewSender = false;
 
     public function testAPlacedShipmentOpensItsPolkurierOrderWithItsWaybills(): void
     {
@@ -129,6 +135,23 @@ class ShipmentActionsTest extends AdminActionTestCase
             . 'or ask someone who manages them to add the account.',
         ], $this->messages['error']);
         self::assertSame(29, $this->kept['order_id'] ?? null, 'The screen opens again with what was entered.');
+    }
+
+    public function testAPostalOrderToASenderTypedInIsRefusedToWhoMayNotChangeTheAddresses(): void
+    {
+        $this->post = ['order_id' => '29'];
+        $this->denied = ['Polkurier_Shipping::addresses'];
+        $this->postalOrderToNewSender = true;
+        $management = $this->createMock(ShipmentManagementInterface::class);
+        $management->expects(self::never())->method('create');
+
+        $this->save($management, new Draft())->execute();
+
+        self::assertSame(['*/*/create', ['order_id' => 29]], $this->redirect);
+        self::assertStringStartsWith(
+            'A postal order is mailed to the sender\'s address',
+            $this->messages['error'][0] ?? '',
+        );
     }
 
     public function testWhatTheAdminMayNotChangeIsntKept(): void
@@ -390,6 +413,10 @@ class ShipmentActionsTest extends AdminActionTestCase
         $persistor->method('set')->willReturnCallback(function (string $key, mixed $data): void {
             $this->kept = $data;
         });
+        $orders = $this->createStub(OrderLoader::class);
+        $orders->method('find')->willReturn($this->createStub(Order::class));
+        $mapper = $this->createStub(CreateOrderMessageMapper::class);
+        $mapper->method('isPostalOrderToNewSender')->willReturnCallback(fn(): bool => $this->postalOrderToNewSender);
         if ($hydrator === null) {
             $hydrator = $this->createStub(DraftHydrator::class);
             $hydrator->method('createFromArray')->willReturn($draft ?? $this->createStub(ShipmentDraftInterface::class));
@@ -402,6 +429,8 @@ class ShipmentActionsTest extends AdminActionTestCase
             new RejectedDraftStorage($persistor),
             $this->createStub(ManualEntrySaver::class),
             $this->createFlashMessageCollectorFactory(),
+            $orders,
+            $mapper,
         );
     }
 

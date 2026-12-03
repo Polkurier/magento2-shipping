@@ -34,6 +34,7 @@ use Polkurier\Shipping\Model\Shipment\DraftFactory;
 use Polkurier\Shipping\Model\Shipment\Native\NativeLabelPackageMapper;
 use Polkurier\Shipping\Model\Shipment\Native\NativeLabelService;
 use Polkurier\Shipping\Model\Shipment\Native\NativeShipmentService;
+use Polkurier\Shipping\Model\Shipment\Placement\CreateOrderMessageMapper;
 use Polkurier\Shipping\Model\Shipment\Placement\PlacementService;
 use Polkurier\Shipping\Model\Shipment\ShipmentFinder;
 use Polkurier\Shipping\Test\Unit\Support\MagentoMeasures;
@@ -70,6 +71,16 @@ class NativeLabelServiceTest extends TestCase
      * Magento's "Email Copy of Shipment", as its Save puts it on the order.
      */
     private bool $emailCopy = false;
+
+    /**
+     * Whether the placed draft pays cash on delivery out by postal order to a sender typed in.
+     */
+    private bool $postalOrderToNewSender = false;
+
+    /**
+     * @var array<string, bool>|null what the admin may enter by hand, as the page plugin puts it
+     */
+    private ?array $allowed = null;
 
     public function testPackagesAreCheckedAgainstWhatTheShipmentCarries(): void
     {
@@ -152,6 +163,24 @@ class NativeLabelServiceTest extends TestCase
             $answer->getData('info'),
             'Magento tracks every waybill and stores the one label.',
         );
+    }
+
+    public function testAPostalOrderToASenderTypedInIsRefusedUnlessAllowed(): void
+    {
+        $this->postalOrderToNewSender = true;
+        $request = $this->createLabelRequest($this->createMagentoShipment(null), []);
+
+        try {
+            $this->createService()->request($request);
+            self::fail('Placed without the right to.');
+        } catch (LocalizedException $e) {
+            self::assertStringStartsWith('A postal order is mailed to the sender\'s address', $e->getMessage());
+        }
+        self::assertNull($this->placed, 'Nothing is placed.');
+
+        $this->allowed = ['postal_order_to_new_sender' => true];
+        $this->createService()->request($request);
+        self::assertNotNull($this->placed);
     }
 
     public function testOptionsFromTheShipmentPageOverrideTheDefaults(): void
@@ -288,7 +317,11 @@ class NativeLabelServiceTest extends TestCase
         // As {@see \Polkurier\Shipping\Plugin\Adminhtml\NativeLabelPagePlugin} puts them there from the
         // request.
         $shipment->method('getData')->willReturnCallback(
-            fn(string $key = '') => $key === NativeLabelService::FIELD_OPTIONS ? $this->options : null,
+            fn(string $key = '') => match ($key) {
+                NativeLabelService::FIELD_OPTIONS => $this->options,
+                NativeLabelService::FIELD_ALLOWED_ENTRIES => $this->allowed,
+                default => null,
+            },
         );
         $item = $this->createStub(MagentoShipmentModel\Item::class);
         $item->method('getOrderItemId')->willReturn(5);
@@ -340,6 +373,8 @@ class NativeLabelServiceTest extends TestCase
         $finder->method('findLatestLinkedTo')->willReturnCallback(fn(): ?ShipmentInterface => $this->linked);
         $tracks = $this->createStub(TrackFactory::class);
         $tracks->method('create')->willReturnCallback(fn(): Track => $this->createStub(Track::class));
+        $mapper = $this->createStub(CreateOrderMessageMapper::class);
+        $mapper->method('isPostalOrderToNewSender')->willReturnCallback(fn(): bool => $this->postalOrderToNewSender);
 
         return new NativeLabelService(
             new NativeLabelPackageMapper(
@@ -356,6 +391,7 @@ class NativeLabelServiceTest extends TestCase
             $tracks,
             $this->createStub(Logger::class),
             NewingObjectManager::createFactory(DataObjectFactory::class),
+            $mapper,
         );
     }
 

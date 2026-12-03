@@ -695,6 +695,8 @@
 "Account ending %1","Konto kończące się na %1"
 """%1"" wasn't saved to %2: you aren't allowed to change them.","Nie zapisano „%1” w ustawieniach (%2): nie masz uprawnień do ich zmiany."
 """%1"" wasn't saved to %2: %3","Nie zapisano „%1” w ustawieniach (%2): %3"
+"You aren't allowed to enter a bank account number. Choose one of the bank accounts, or ask someone who manages them to add the account.","Nie masz uprawnień do wpisania numeru konta bankowego. Wybierz jedno z kont bankowych albo poproś osobę, która nimi zarządza, o dodanie konta."
+"A postal order is mailed to the sender's address, and you aren't allowed to enter one for it. Choose one of your addresses as the sender, or another way to pay the cash on delivery out.","Przekaz pocztowy trafia na adres nadawcy, a nie masz uprawnień do wpisania go dla niego. Wybierz nadawcę spośród swoich adresów albo inny sposób wypłaty pobrania."
 """%1"" was saved to %2 in Magento, but not in Polkurier: %3","Zapisano „%1” w ustawieniach (%2) w Magento, ale nie w Polkurierze: %3"
 """%1"" was saved to %2 in Magento. It goes to Polkurier once you confirm it there with the code or your security PIN.","Zapisano „%1” w ustawieniach (%2) w Magento. Trafi do Polkurier, gdy potwierdzisz go tam kodem lub PIN-em bezpieczeństwa."
 """%1"" was saved to %2.","Zapisano „%1” w ustawieniach (%2)."

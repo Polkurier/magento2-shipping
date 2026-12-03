@@ -17,6 +17,9 @@ use Magento\Sales\Model\Order\Shipment as MagentoShipmentModel;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Polkurier\Shipping\Controller\Adminhtml\Address\Save as AddressSave;
+use Polkurier\Shipping\Controller\Adminhtml\Bankaccount\Save as BankAccountSave;
+use Polkurier\Shipping\Controller\Adminhtml\Packtemplate\Save as PackTemplateSave;
 use Polkurier\Shipping\Enum\Config\ParcelWeightEnum;
 use Polkurier\Shipping\Model\Admin\Formatter;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -41,6 +44,16 @@ class LabelOptionsTest extends TestCase
 {
     private string $shippingMethod = 'polkurier_DPD';
     private bool $allowed = true;
+
+    /**
+     * @var string[] ACL resources the admin is denied, beside those $allowed decides
+     */
+    private array $denied = [];
+
+    /**
+     * @var array<string, bool>|null what the default values were filtered with
+     */
+    private ?array $filtered = null;
 
     /**
      * @var array<string, int> the page's parameters
@@ -96,6 +109,29 @@ class LabelOptionsTest extends TestCase
         self::assertSame(['baseUrl' => 'https://maps.example/'], $config['map']);
     }
 
+    public function testTheOptionsOfferNoneOfWhatTheAdminIsntAllowed(): void
+    {
+        $this->denied = [
+            BankAccountSave::ADMIN_RESOURCE,
+            AddressSave::ADMIN_RESOURCE,
+            PackTemplateSave::ADMIN_RESOURCE,
+        ];
+
+        $config = (array)\json_decode($this->createViewModel()->getJsConfig(), true);
+        $packaging = (array)\json_decode($this->createViewModel()->getPackagingConfig(), true);
+
+        $none = [
+            'new_bank_account' => false,
+            'keep_new_bank_account' => false,
+            'postal_order_to_new_sender' => false,
+            'keep_new_sender' => false,
+            'keep_as' => false,
+        ];
+        self::assertSame($none, $this->filtered, 'The default values are cleared of what isn\'t allowed.');
+        self::assertSame($none, $config['allowedEntries']);
+        self::assertSame($none, $packaging['allowedEntries']);
+    }
+
     public function testWithoutTheOptionsNothingIsPackedAutomatically(): void
     {
         $this->allowed = false;
@@ -121,7 +157,9 @@ class LabelOptionsTest extends TestCase
         $request = $this->createStub(RequestInterface::class);
         $request->method('getParam')->willReturnCallback(fn(string $name): ?int => $this->params[$name] ?? null);
         $authorization = $this->createStub(AuthorizationInterface::class);
-        $authorization->method('isAllowed')->willReturn($this->allowed);
+        $authorization->method('isAllowed')->willReturnCallback(
+            fn(string $resource): bool => $this->allowed && !\in_array($resource, $this->denied, true),
+        );
         $order = $this->createStub(Order::class);
         $order->method('getEntityId')->willReturn(15);
         $order->method('getStoreId')->willReturn(1);
@@ -134,6 +172,11 @@ class LabelOptionsTest extends TestCase
             'description' => '#000000031',
             'recipient_person' => 'Not an option of the label',
         ]);
+        $screen->method('removeNotAllowed')->willReturnCallback(function (array $values, array $allowed): array {
+            $this->filtered = $allowed;
+
+            return $values;
+        });
         $screen->method('getAmounts')->willReturn(\array_fill_keys(
             ['grand_total', 'shipping_charged', 'cod_collected', 'cod_remaining', 'shipping_covered'],
             0.0,

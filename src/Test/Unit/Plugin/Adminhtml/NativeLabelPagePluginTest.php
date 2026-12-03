@@ -87,6 +87,63 @@ class NativeLabelPagePluginTest extends TestCase
         );
     }
 
+    public function testWithoutTheRightToChangeTheBankAccountsNoNumberIsTypedIn(): void
+    {
+        $refusal = [
+            'error' => true,
+            'message' => 'You aren\'t allowed to enter a bank account number. Choose one of the bank accounts, '
+                . 'or ask someone who manages them to add the account.',
+        ];
+        foreach ([
+            'chosen to be typed in' => ['cod_bank_account_id' => 'new', 'new_bank_account_number' => ''],
+            'a number alone, over defaults that type one in' => ['new_bank_account_number' => '11 2222 3333'],
+        ] as $case => $options) {
+            $this->json = null;
+            $this->params = [
+                'order_id' => '9',
+                'shipment' => ['create_shipping_label' => '1'],
+                NativeLabelService::OPTIONS_PARAM => $options,
+            ];
+
+            self::assertNotSame('proceeded', $this->execute(Save::class, allowed: ['Magento_Sales::ship']), $case);
+            self::assertSame($refusal, $this->json, $case);
+        }
+
+        $this->json = null;
+        $this->params[NativeLabelService::OPTIONS_PARAM] = [
+            'cod_bank_account_id' => '7',
+            'new_bank_account_number' => '',
+        ];
+        self::assertSame(
+            'proceeded',
+            $this->execute(Save::class, allowed: ['Magento_Sales::ship']),
+            'A bank account of the list needs no right to change them.',
+        );
+    }
+
+    public function testWithoutTheRightToChangeTheAddressesTheSenderIsntKept(): void
+    {
+        $this->params = [
+            'order_id' => '9',
+            'shipment' => ['create_shipping_label' => '1'],
+            NativeLabelService::OPTIONS_PARAM => [
+                'sender_address_id' => 'new',
+                'new_sender_company' => 'Magazyn Sp. z o.o.',
+                'new_sender_city' => 'Kraków',
+                'keep_new_sender' => 'true',
+                'new_sender_name' => '',
+            ],
+        ];
+
+        self::assertSame('proceeded', $this->execute(Save::class, allowed: ['Magento_Sales::ship']));
+        self::assertSame('', $this->params[NativeLabelService::OPTIONS_PARAM]['keep_new_sender']);
+        self::assertSame('new', $this->params[NativeLabelService::OPTIONS_PARAM]['sender_address_id']);
+        self::assertSame(
+            ['"Magazyn Sp. z o.o., Kraków" wasn\'t saved to addresses: you aren\'t allowed to change them.'],
+            $this->warnings,
+        );
+    }
+
     public function testWithBothRightsThePackagesStayAsTheyWere(): void
     {
         $packages = [1 => ['params' => [NativeLabelPackageMapper::KEEP_AS_PARAM => 'Tuba']]];
@@ -116,17 +173,25 @@ class NativeLabelPagePluginTest extends TestCase
         self::assertSame(['"Tuba" was saved to pack templates.'], $this->successes);
     }
 
-    public function testTheOptionsPostedGoOnTheMagentoShipment(): void
+    public function testTheOptionsPostedAndWhatTheAdminMayEnterGoOnTheMagentoShipment(): void
     {
         $this->params = [NativeLabelService::OPTIONS_PARAM => ['carrier_code' => 'DPD']];
         $request = $this->request();
-        $shipment = $this->createMock(Shipment::class);
+        $shipment = $this->createStub(Shipment::class);
         $shipment->method('getOrder')->willReturn($this->createOrder('polkurier_inpost_paczkomat'));
-        $shipment->expects(self::once())
-            ->method('setData')
-            ->with(NativeLabelService::FIELD_OPTIONS, ['carrier_code' => 'DPD']);
+        $set = [];
+        $shipment->method('setData')->willReturnCallback(function (string $key, mixed $value) use (&$set, $shipment) {
+            $set[$key] = $value;
 
-        $this->createPlugin([])->beforeCreate($this->createStub(LabelGenerator::class), $shipment, $request);
+            return $shipment;
+        });
+
+        $this->createPlugin(['Polkurier_Shipping::addresses'])
+            ->beforeCreate($this->createStub(LabelGenerator::class), $shipment, $request);
+
+        self::assertSame(['carrier_code' => 'DPD'], $set[NativeLabelService::FIELD_OPTIONS] ?? null);
+        self::assertTrue($set[NativeLabelService::FIELD_ALLOWED_ENTRIES]['postal_order_to_new_sender'] ?? null);
+        self::assertFalse($set[NativeLabelService::FIELD_ALLOWED_ENTRIES]['new_bank_account'] ?? null);
     }
 
     public function testAShipmentWithoutALabelIsLeftAlone(): void

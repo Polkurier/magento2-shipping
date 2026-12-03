@@ -10,8 +10,10 @@ namespace Polkurier\Shipping\Controller\Adminhtml\Shipment;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Exception\LocalizedException;
+use Polkurier\Shipping\Api\Data\ShipmentDraft\PackInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
 use Polkurier\Shipping\Api\Data\ShipmentInterface;
 use Polkurier\Shipping\Api\ShipmentManagementInterface;
@@ -21,12 +23,16 @@ use Polkurier\Shipping\Controller\Adminhtml\Packtemplate\Save as PackTemplateSav
 use Polkurier\Shipping\Controller\Adminhtml\ReadsPostDataTrait;
 use Polkurier\Shipping\Model\Admin\FlashMessageCollectorFactory;
 use Polkurier\Shipping\Model\Shipment\Draft\DraftHydrator;
+use Polkurier\Shipping\Model\Shipment\OrderLoader;
+use Polkurier\Shipping\Model\Shipment\Placement\CreateOrderMessageMapper;
 use Polkurier\Shipping\Model\Shipment\Placement\ManualEntrySaver;
 use Polkurier\Shipping\Model\Shipment\Placement\RejectedDraftStorage;
 
 /**
- * Places the Polkurier order from the shipment form. Entries typed in to be kept as addresses, bank
- * accounts or pack templates are kept only if the admin is allowed to change that list.
+ * Places the Polkurier order from the shipment form. Only an admin allowed to change the bank accounts
+ * may type in a bank account number, and only one allowed to change the addresses may have cash on
+ * delivery paid out by postal order to a sender typed in. Senders and parcels typed in are kept as
+ * addresses or pack templates only if the admin is allowed to change that list.
  */
 class Save extends Action implements HttpPostActionInterface
 {
@@ -42,6 +48,8 @@ class Save extends Action implements HttpPostActionInterface
         private readonly RejectedDraftStorage $rejectedDraftStorage,
         private readonly ManualEntrySaver $manualEntrySaver,
         private readonly FlashMessageCollectorFactory $flashMessageCollectorFactory,
+        private readonly OrderLoader $orderLoader,
+        private readonly CreateOrderMessageMapper $createOrderMessageMapper,
     ) {
         parent::__construct($context);
     }
@@ -50,17 +58,22 @@ class Save extends Action implements HttpPostActionInterface
     {
         $data = $this->getPostData();
         $orderId = (int)($data['order_id'] ?? 0);
-        $redirect = $this->resultRedirectFactory->create();
-        $draft = $this->keepOnlyAllowed($this->draftHydrator->createFromArray($data));
+        $draft = $this->draftHydrator->createFromArray($data);
+        $allowed = self::getManualEntryPermissions($this->_authorization);
+        if ($draft->isNewBankAccount() && !$allowed[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT]) {
+            return $this->refuse($orderId, $draft, (string)BankAccountSave::describeTypingNotAllowed());
+        }
+        $order = $this->orderLoader->find($orderId);
+        if ($order !== null && !$allowed[CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER]
+            && $this->createOrderMessageMapper->isPostalOrderToNewSender($draft, (int)$order->getStoreId())
+        ) {
+            return $this->refuse($orderId, $draft, (string)CreateOrderMessageMapper::describePostalOrderNotAllowed());
+        }
 
         try {
-            $shipment = $this->shipmentManagement->create($orderId, $draft);
+            $shipment = $this->shipmentManagement->create($orderId, $this->keepOnlyAllowed($draft, $allowed));
         } catch (LocalizedException $e) {
-            $this->messageManager->addErrorMessage($e->getMessage());
-            // Typed as a stored draft, as the screen reads one: a posted "0" is not a ticked box.
-            $this->rejectedDraftStorage->keep(['order_id' => $orderId] + $this->draftHydrator->convertToArray($draft));
-
-            return $redirect->setPath('*/*/create', ['order_id' => $orderId]);
+            return $this->refuse($orderId, $draft, $e->getMessage());
         }
 
         if ($shipment->getState() === ShipmentInterface::STATE_UNKNOWN) {
@@ -86,49 +99,70 @@ class Save extends Action implements HttpPostActionInterface
         $this->manualEntrySaver->takeOutcome()->send($this->messageManager);
 
         // To the placed shipment's page, whatever the outcome.
-        return $redirect->setPath('*/*/view', ['id' => $shipment->getId()]);
+        return $this->resultRedirectFactory->create()->setPath('*/*/view', ['id' => $shipment->getId()]);
+    }
+
+    /**
+     * What an admin may enter by hand on the shipment screens, by draft field: a bank account typed
+     * in ({@see BankAccountSave::describeTypingNotAllowed()}), a postal order to a sender typed in
+     * ({@see CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER}), and keeping a sender, bank
+     * account or parcel typed in, which needs the right to change that list.
+     *
+     * @return array<string, bool>
+     */
+    public static function getManualEntryPermissions(AuthorizationInterface $authorization): array
+    {
+        $bankAccounts = $authorization->isAllowed(BankAccountSave::ADMIN_RESOURCE);
+        $addresses = $authorization->isAllowed(AddressSave::ADMIN_RESOURCE);
+
+        return [
+            ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT => $bankAccounts,
+            ShipmentDraftInterface::FIELD_KEEP_NEW_BANK_ACCOUNT => $bankAccounts,
+            CreateOrderMessageMapper::FIELD_POSTAL_ORDER_TO_NEW_SENDER => $addresses,
+            ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER => $addresses,
+            PackInterface::FIELD_KEEP_AS => $authorization->isAllowed(PackTemplateSave::ADMIN_RESOURCE),
+        ];
+    }
+
+    /**
+     * Back to the shipment form, which opens with the refused draft.
+     */
+    private function refuse(int $orderId, ShipmentDraftInterface $draft, string $reason): Redirect
+    {
+        $this->messageManager->addErrorMessage($reason);
+        // Typed as a stored draft, as the screen reads one: a posted "0" is not a ticked box.
+        $this->rejectedDraftStorage->keep(['order_id' => $orderId] + $this->draftHydrator->convertToArray($draft));
+
+        return $this->resultRedirectFactory->create()->setPath('*/*/create', ['order_id' => $orderId]);
     }
 
     /**
      * The draft, no longer asking to keep what the admin may not change; a warning says so instead.
+     *
+     * @param array<string, bool> $allowed {@see getManualEntryPermissions()}
      */
-    private function keepOnlyAllowed(ShipmentDraftInterface $draft): ShipmentDraftInterface
+    private function keepOnlyAllowed(ShipmentDraftInterface $draft, array $allowed): ShipmentDraftInterface
     {
-        if ($draft->isNewSender()
-            && $draft->isKeepingNewSender()
-            && !$this->_authorization->isAllowed(AddressSave::ADMIN_RESOURCE)
+        if ($draft->isNewSender() && $draft->isKeepingNewSender()
+            && !$allowed[ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER]
         ) {
             $draft->setKeepingNewSender(false);
-            $this->reportNotAllowed(
+            $this->messageManager->addWarningMessage(ManualEntrySaver::describeNotAllowed(
                 $draft->getNewSenderName() ?: ManualEntrySaver::buildAddressName($draft->getNewSenderAddress()),
                 __('Addresses'),
-            );
+            ));
         }
-        if ($draft->isNewBankAccount()
-            && $draft->isKeepingNewBankAccount()
-            && !$this->_authorization->isAllowed(BankAccountSave::ADMIN_RESOURCE)
-        ) {
-            $draft->setKeepingNewBankAccount(false);
-            $this->reportNotAllowed(ManualEntrySaver::buildBankAccountName($draft), __('Bank accounts'));
-        }
-        if (!$this->_authorization->isAllowed(PackTemplateSave::ADMIN_RESOURCE)) {
+        if (!$allowed[PackInterface::FIELD_KEEP_AS]) {
             foreach ($draft->getPacks() as $pack) {
                 if ($pack->getKeepAs() !== '' && $pack->getTemplateId() === null) {
-                    $this->reportNotAllowed($pack->getKeepAs(), __('Pack templates'));
+                    $this->messageManager->addWarningMessage(
+                        ManualEntrySaver::describeNotAllowed($pack->getKeepAs(), __('Pack templates')),
+                    );
                     $pack->setKeepAs('');
                 }
             }
         }
 
         return $draft;
-    }
-
-    private function reportNotAllowed(string $name, \Stringable $label): void
-    {
-        $this->messageManager->addWarningMessage(__(
-            '"%1" wasn\'t saved to %2: you aren\'t allowed to change them.',
-            $name,
-            \mb_strtolower((string)$label),
-        ));
     }
 }

@@ -17,7 +17,9 @@ use Magento\Sales\Api\ShipmentRepositoryInterface;
 use Magento\Sales\Model\Order\Shipment;
 use Magento\Shipping\Controller\Adminhtml\Order\Shipment\CreateLabel;
 use Magento\Shipping\Model\Shipping\LabelGenerator;
-use Polkurier\Shipping\Controller\Adminhtml\Packtemplate\Save as PackTemplateSave;
+use Polkurier\Shipping\Api\Data\ShipmentDraft\PackInterface;
+use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
+use Polkurier\Shipping\Controller\Adminhtml\Bankaccount\Save as BankAccountSave;
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\Save as ShipmentSave;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\Shipment\Native\NativeLabelPackageMapper;
@@ -29,14 +31,16 @@ use Polkurier\Shipping\Model\Shipment\Placement\ManualEntrySaver;
  * What Magento's shipment pages know and the label flow needs, for orders placed with a Polkurier
  * method ({@see NativeLabelService}):
  *
- * - the options posted with the label request, put on the Magento shipment for the carrier
- *   ({@see LabelGenerator::create()}, which has both);
+ * - the options posted with the label request, and what the admin may enter by hand, put on the
+ *   Magento shipment for the carrier ({@see LabelGenerator::create()}, which has both); a postal
+ *   order to a sender typed in is refused there, on the draft as it's placed;
  * - the permissions behind the label, on Magento's {@see \Magento\Shipping\Controller\Adminhtml\Order\Shipment\Save}
  *   (with a label) and {@see CreateLabel} (a label for a shipment made without one, given by its
  *   id). Both answer the packaging window in JSON and check only Magento's own permissions. Asking
- *   for the label places a Polkurier order, so it needs the permission to place them. Without the
- *   permission to change the pack templates, the name to keep a package under is dropped, with a
- *   warning;
+ *   for the label places a Polkurier order, so it needs the permission to place them. A bank
+ *   account number typed in needs the permission to change the bank accounts. Without the
+ *   permission to change the addresses or the pack templates, keeping the sender or a package
+ *   typed in is dropped, with a warning;
  * - after either, what became of the entries typed in to be kept ({@see ManualEntrySaver}).
  */
 readonly class NativeLabelPagePlugin
@@ -64,7 +68,23 @@ readonly class NativeLabelPagePlugin
                 'message' => (string)__('You are not allowed to place Polkurier orders.'),
             ]);
         }
-        if (!$this->authorization->isAllowed(PackTemplateSave::ADMIN_RESOURCE)) {
+        $allowed = ShipmentSave::getManualEntryPermissions($this->authorization);
+        $options = (array)$request->getParam(NativeLabelService::OPTIONS_PARAM, []);
+        // The options are laid over the order's defaults, which choose to type an account in when
+        // there is none: a number posted without that choice is typed in as well.
+        $choice = $options[ShipmentDraftInterface::FIELD_COD_BANK_ACCOUNT_ID] ?? '';
+        $numberTypedIn = $choice === ShipmentDraftInterface::NEW
+            || \trim((string)($options[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT_NUMBER] ?? '')) !== '';
+        if ($numberTypedIn && !$allowed[ShipmentDraftInterface::FIELD_NEW_BANK_ACCOUNT]) {
+            return $this->jsonFactory->create()->setData([
+                'error' => true,
+                'message' => (string)BankAccountSave::describeTypingNotAllowed(),
+            ]);
+        }
+        if (!$allowed[ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER]) {
+            $request->setParams([NativeLabelService::OPTIONS_PARAM => $this->removeKeepNewSender($options)]);
+        }
+        if (!$allowed[PackInterface::FIELD_KEEP_AS]) {
             $request->setParams(['packages' => $this->removeKeepAs((array)$request->getParam('packages', []))]);
         }
         $result = $proceed();
@@ -76,8 +96,14 @@ readonly class NativeLabelPagePlugin
     public function beforeCreate(LabelGenerator $subject, Shipment $shipment, RequestInterface $request): null
     {
         $options = $request->getParam(NativeLabelService::OPTIONS_PARAM);
-        if (\is_array($options) && Polkurier::isOrderOf($shipment->getOrder())) {
-            $shipment->setData(NativeLabelService::FIELD_OPTIONS, $options);
+        if (Polkurier::isOrderOf($shipment->getOrder())) {
+            if (\is_array($options)) {
+                $shipment->setData(NativeLabelService::FIELD_OPTIONS, $options);
+            }
+            $shipment->setData(
+                NativeLabelService::FIELD_ALLOWED_ENTRIES,
+                ShipmentSave::getManualEntryPermissions($this->authorization),
+            );
         }
 
         return null;
@@ -99,6 +125,33 @@ readonly class NativeLabelPagePlugin
     }
 
     /**
+     * @param array<string, mixed> $options as the shipment page posts them
+     *
+     * @return array<string, mixed>
+     */
+    private function removeKeepNewSender(array $options): array
+    {
+        $kept = \filter_var($options[ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER] ?? false, \FILTER_VALIDATE_BOOLEAN);
+        if (!$kept) {
+            return $options;
+        }
+        $options[ShipmentDraftInterface::FIELD_KEEP_NEW_SENDER] = '';
+        if (($options[ShipmentDraftInterface::FIELD_SENDER_ADDRESS_ID] ?? '') === ShipmentDraftInterface::NEW) {
+            $address = \array_map(
+                static fn(string $key): string => \trim((string)($options[$key] ?? '')),
+                ShipmentDraftInterface::NEW_SENDER_FIELDS,
+            );
+            $this->messageManager->addWarningMessage(ManualEntrySaver::describeNotAllowed(
+                \trim((string)($options[ShipmentDraftInterface::FIELD_NEW_SENDER_NAME] ?? ''))
+                    ?: ManualEntrySaver::buildAddressName($address),
+                __('Addresses'),
+            ));
+        }
+
+        return $options;
+    }
+
+    /**
      * @param array<int|string, mixed> $packages as Magento posts them
      *
      * @return array<int|string, mixed>
@@ -113,11 +166,7 @@ readonly class NativeLabelPagePlugin
                 continue;
             }
             unset($packages[$key]['params'][NativeLabelPackageMapper::KEEP_AS_PARAM]);
-            $this->messageManager->addWarningMessage(__(
-                '"%1" wasn\'t saved to %2: you aren\'t allowed to change them.',
-                $name,
-                \mb_strtolower((string)__('Pack templates')),
-            ));
+            $this->messageManager->addWarningMessage(ManualEntrySaver::describeNotAllowed($name, __('Pack templates')));
         }
 
         return $packages;

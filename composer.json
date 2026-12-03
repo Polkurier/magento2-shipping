@@ -28,8 +28,7 @@
         "polkurier/polkurier-sdk": "^2.0",
         "psr/http-message": "^1.1||^2.0",
         "psr/log": "^2||^3",
-        "symfony/cache": "^6.4||^7.0",
-        "symfony/serializer": "^7.2"
+        "symfony/cache": "^6.4||^7.0"
     },
     "suggest": {
         "magento/module-cron": "Runs the synchronization and the shipment status updates on schedule",

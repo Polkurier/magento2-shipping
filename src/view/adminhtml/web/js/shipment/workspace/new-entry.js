@@ -51,6 +51,8 @@ define([
 
                 return row;
             }, this);
+            // Kept only in a list the admin may change (the screen's allowed_entries).
+            this.canKeep = ko.observable(false);
             this.keep = ko.observable(false);
             this.keep.subscribe(function (keep) {
                 if (Boolean(this.get(this.keepField)) !== keep) {
@@ -73,6 +75,7 @@ define([
                 });
 
             this.shown(shown);
+            this.canKeep((data.allowed_entries || {})[this.keepField] === true);
             this.rows.forEach(function (row) {
                 const value = data[row.name] === undefined || data[row.name] === null ? '' : String(data[row.name]);
 

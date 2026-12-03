@@ -709,6 +709,16 @@ define(['mage/translate', 'Magento_Catalog/js/price-utils'], function ($t, price
                         .replace('%2', formatMoney(data.cod_remaining, data.price_format))
                     : $t('Cash on delivery is more than the order total.'), false);
             }
+            // A postal order is mailed to the sender: a sender typed in decides where the money goes.
+            if (cod > 0 && data.cod_return_type === 'PO' && data.sender_address_id === 'new'
+                && (data.allowed_entries || {}).postal_order_to_new_sender !== true
+            ) {
+                add(
+                    'cod_return_type',
+                    'cod',
+                    $t('A postal order is mailed to the sender\'s address, and you aren\'t allowed to enter one for it. Choose one of your addresses as the sender, or another way to pay the cash on delivery out.')
+                );
+            }
             if (cod > 0 && data.cod_return_type === 'BA' && !isFilled(data.cod_bank_account_id)) {
                 add('cod_bank_account_id', 'cod', $t('Choose the bank account to pay the cash on delivery out to.'));
             }

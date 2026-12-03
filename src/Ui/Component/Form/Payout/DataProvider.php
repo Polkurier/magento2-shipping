@@ -8,9 +8,11 @@ declare(strict_types=1);
 namespace Polkurier\Shipping\Ui\Component\Form\Payout;
 
 use Magento\Framework\App\Request\DataPersistorInterface;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\UrlInterface;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
+use Polkurier\Shipping\Controller\Adminhtml\Bankaccount\Save as BankAccountSave;
 use Polkurier\Shipping\Controller\Adminhtml\Payout\Quote as PayoutQuote;
 use Polkurier\Shipping\Controller\Adminhtml\Payout\SendCode as PayoutSendCode;
 use Polkurier\Shipping\Enum\Adminhtml\FormMemoryEnum;
@@ -44,6 +46,7 @@ class DataProvider extends FormDataProvider
         private readonly BankAccountRepositoryInterface $bankAccountRepository,
         private readonly MoneyBoxOrderFinder $moneyBoxOrderFinder,
         private readonly Formatter $formatter,
+        private readonly AuthorizationInterface $authorization,
         array $meta = [],
         array $data = [],
     ) {
@@ -99,7 +102,7 @@ class DataProvider extends FormDataProvider
     }
 
     /**
-     * The bank accounts a transfer can go to, by number, and another number typed in.
+     * The bank accounts a transfer can go to, by number, and another number typed in where allowed.
      *
      * @return array<int, array{value: string, label: string}>
      */
@@ -110,7 +113,9 @@ class DataProvider extends FormDataProvider
             $number = BankAccountMapper::normalizeNumber($account->getNumber());
             $options[$number] ??= ['value' => $number, 'label' => $account->getName() . ' — ' . $account->getNumber()];
         }
-        $options[] = ['value' => PayoutManager::ANOTHER_ACCOUNT, 'label' => (string)__('Another account number')];
+        if ($this->canTypeAccount()) {
+            $options[] = ['value' => PayoutManager::ANOTHER_ACCOUNT, 'label' => (string)__('Another account number')];
+        }
 
         return \array_values($options);
     }
@@ -118,34 +123,31 @@ class DataProvider extends FormDataProvider
     /**
      * The account to preselect: the bank account the money box pays out to, when it's one of them;
      * the default one when the money box names none; otherwise another account, with the money
-     * box's number typed in.
+     * box's number typed in, or, for an admin who may not type one in, the default one.
      */
     private function getAccountChoice(string $number): string
     {
         $accounts = $this->bankAccountRepository->getAvailable();
         foreach ($accounts as $account) {
-            if (self::isSameAccount($account->getNumber(), $number)) {
+            if (BankAccountMapper::isSameNumber($account->getNumber(), $number)) {
                 return BankAccountMapper::normalizeNumber($account->getNumber());
             }
         }
-        if ($number === '' && $accounts !== []) {
-            return BankAccountMapper::normalizeNumber($accounts[0]->getNumber());
+        if ($this->canTypeAccount()) {
+            if ($number !== '' || $accounts === []) {
+                return PayoutManager::ANOTHER_ACCOUNT;
+            }
         }
 
-        return PayoutManager::ANOTHER_ACCOUNT;
+        return $accounts !== [] ? BankAccountMapper::normalizeNumber($accounts[0]->getNumber()) : '';
     }
 
     /**
-     * Whether two numbers are the same account, written with or without spaces and the country code.
+     * Whether a number not among the bank accounts may be typed in
+     * ({@see BankAccountSave::describeTypingNotAllowed()}).
      */
-    private static function isSameAccount(string $one, string $other): bool
+    private function canTypeAccount(): bool
     {
-        $digits = static fn(string $number): string => (string)\preg_replace(
-            '/^PL/i',
-            '',
-            BankAccountMapper::normalizeNumber($number),
-        );
-
-        return $digits($one) !== '' && $digits($one) === $digits($other);
+        return $this->authorization->isAllowed(BankAccountSave::ADMIN_RESOURCE);
     }
 }

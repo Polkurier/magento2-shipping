@@ -18,6 +18,8 @@ use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\Shipment\ShipmentFinder;
 use Polkurier\Shipping\Model\Shipment\Status\StatusWebhookHandler;
+use Polkurier\Webservice\Api\Webhook\OrderReaderInterface;
+use Polkurier\Webservice\Exception\InvalidArgumentException;
 use Polkurier\Webservice\Webhook\OrderReader;
 
 #[CoversClass(StatusWebhookHandler::class)]
@@ -89,6 +91,18 @@ class StatusWebhookHandlerTest extends TestCase
         self::assertSame([], $this->refreshed);
     }
 
+    public function testABodyTooLargeToCheckIsRefused(): void
+    {
+        $reader = $this->createStub(OrderReaderInterface::class);
+        $reader->method('isAuthentic')->willThrowException(new InvalidArgumentException('Too many fields.'));
+
+        self::assertSame(
+            StatusWebhookHandler::REFUSED,
+            $this->createHandler([31], reader: $reader)->receive($this->buildBody('UPDATED', '24680-27')),
+        );
+        self::assertSame([], $this->refreshed);
+    }
+
     public function testASignedEventThatIsntAnOrderIsAcknowledgedAndLeftAlone(): void
     {
         $fields = ['type' => 'UPDATED', 'data' => ['note' => 'not an order']];
@@ -135,11 +149,13 @@ class StatusWebhookHandlerTest extends TestCase
 
     /**
      * @param int[] $shipmentIds the shipments found by the number
+     * @param OrderReaderInterface|null $reader the SDK's own when null
      */
     private function createHandler(
         array $shipmentIds,
         string $secret = self::SECRET,
         bool $failing = false,
+        ?OrderReaderInterface $reader = null,
     ): StatusWebhookHandler {
         $config = $this->createStub(ConfigProvider::class);
         $config->method('getWebhookSecret')->willReturn($secret);
@@ -166,7 +182,7 @@ class StatusWebhookHandlerTest extends TestCase
         });
 
         $client = $this->createStub(PolkurierClientInterface::class);
-        $client->method('getOrderReader')->willReturn(new OrderReader());
+        $client->method('getOrderReader')->willReturn($reader ?? new OrderReader());
 
         return new StatusWebhookHandler(
             $config,

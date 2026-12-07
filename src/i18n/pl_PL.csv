@@ -283,6 +283,7 @@
 "must be a Polkurier order number","musi zawierać numer zamówienia Polkurier"
 "must be a phone number","musi zawierać numer telefonu"
 "has too few digits (at least %1)","ma za mało cyfr (co najmniej %1)"
+"has too many digits (at most %1)","ma za dużo cyfr (co najwyżej %1)"
 "must be a bank account number","musi zawierać numer rachunku bankowego"
 "may contain only letters and digits","może zawierać tylko litery i cyfry"
 "must have %1 characters for %2","musi mieć %1 znaków dla kraju %2"

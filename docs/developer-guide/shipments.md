@@ -401,8 +401,9 @@ Polkurier's status webhook posts to `polkurier/webhook/shipment_update`, with no
 checked by its `hash`, an HMAC-SHA256 keyed with `sync/webhook_secret`. Only the event's order
 number is used: the `created` shipment with that number goes through `refreshStatus()`, so a
 repeated, late or replayed event is harmless. The action answers `OK` once the event is handled
-(also for a signed event it can't read, which is logged), 403 for a missing secret or a bad
-signature, and 503 when the refresh failed.
+(also for a signed event it can't read, which is logged), 403 for a missing secret, a bad
+signature or a body with more fields, or deeper ones, than the SDK's order reader takes apart, and
+503 when the refresh failed.
 
 ## Other operations
 

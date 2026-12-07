@@ -256,6 +256,10 @@ readonly class ErrorMessageResolver
                 'has too few digits (at least %1)',
                 $parameters['minimum'] ?? '',
             ),
+            ValidationErrorCodeEnum::PhoneNumberTooLong => __(
+                'has too many digits (at most %1)',
+                $parameters['maximum'] ?? '',
+            ),
             ValidationErrorCodeEnum::NotABankAccount => __('must be a bank account number'),
             ValidationErrorCodeEnum::BankAccountBadCharacters => __('may contain only letters and digits'),
             ValidationErrorCodeEnum::BankAccountWrongLength => __(

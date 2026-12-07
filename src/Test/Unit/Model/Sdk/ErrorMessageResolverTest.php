@@ -148,6 +148,11 @@ class ErrorMessageResolverTest extends TestCase
             'from a bound' => [$range, ['minimum' => 0], 'must be at least 0'],
             'up to a bound' => [$range, ['maximum' => 30], 'must be at most 30'],
             'no bound' => [$range, [], 'English'],
+            'too many digits' => [
+                ValidationErrorCodeEnum::PhoneNumberTooLong,
+                ['maximum' => 15],
+                'has too many digits (at most 15)',
+            ],
             'always required' => [$blank, [], 'must not be empty'],
             'required with another' => [
                 $blank,

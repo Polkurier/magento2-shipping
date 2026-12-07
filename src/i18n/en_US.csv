@@ -283,6 +283,7 @@
 "must be a Polkurier order number","must be a Polkurier order number"
 "must be a phone number","must be a phone number"
 "has too few digits (at least %1)","has too few digits (at least %1)"
+"has too many digits (at most %1)","has too many digits (at most %1)"
 "must be a bank account number","must be a bank account number"
 "may contain only letters and digits","may contain only letters and digits"
 "must have %1 characters for %2","must have %1 characters for %2"

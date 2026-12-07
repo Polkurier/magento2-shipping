@@ -28,6 +28,14 @@ on without it (checkout offered the domestic carriers, a point was kept unchecke
 something wasn't persisted or an order went on without its follow-up. The exception always goes in
 the context as `exception`.
 
+A failed read of the carrier list, a pickup point or the map token is logged once, by the class that
+asked Polkurier ([`Model\Carrier\CarrierCatalog`](../../src/Model/Carrier/CarrierCatalog.php) or
+[`Model\PickupPoint\MapTokenProvider`](../../src/Model/PickupPoint/MapTokenProvider.php)), not by
+the code that went on without it. The failure is remembered for 90 seconds (a pickup point's only
+when Polkurier was unreachable, down or busy): meanwhile Polkurier isn't asked again and nothing
+more is logged. A failed refresh of the carrier list is the admin's error message, or the cron job's
+warning.
+
 - **Always**: failures the merchant can't see, such as a Polkurier order placed while the Magento
   shipment failed, an observer of the module's events that threw, or a cron run that couldn't
   refresh a shipment. Checkout problems are logged too, since the customer is never shown them.

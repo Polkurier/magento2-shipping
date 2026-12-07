@@ -7,8 +7,6 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\PickupPoint;
 
-use Polkurier\Shipping\Exception\RecentFailureException;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Webservice\Dto\Response\CourierPoint;
@@ -22,7 +20,6 @@ readonly class PointFinder
     public function __construct(
         private CarrierCatalog $carrierCatalog,
         private CarrierFeatureResolver $carrierFeatureResolver,
-        private Logger $logger,
     ) {}
 
     /**
@@ -48,12 +45,7 @@ readonly class PointFinder
                 return null;
             }
             $point = $this->carrierCatalog->findPoint($pointId, \array_values(\array_unique($providers)));
-        } catch (RecentFailureException) {
-            // Logged when it failed.
-            return null;
-        } catch (PolkurierException $e) {
-            $this->logger->warning('Polkurier pickup point lookup failed', ['exception' => $e]);
-
+        } catch (PolkurierException) {
             return null;
         }
 

@@ -12,6 +12,7 @@ use Magento\Framework\Serialize\Serializer\Json;
 use Polkurier\Shipping\Api\PolkurierClientInterface;
 use Polkurier\Shipping\Enum\Cache\CacheTagEnum;
 use Polkurier\Shipping\Exception\RecentFailureException;
+use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Cache\Type as PolkurierCache;
 use Polkurier\Shipping\Model\Sdk\AccountCache;
 use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
@@ -32,7 +33,9 @@ use Polkurier\Webservice\Exception\Exception as PolkurierException;
  *
  * When the API can't be asked, every caller would wait for the timeout again, several times per
  * checkout step. So the failure is kept for the rest of the request, and briefly in the cache, and
- * reported again without asking.
+ * reported again without asking. It's logged once, when Polkurier is asked and fails; callers
+ * don't log it again. A failed refreshAccountCarriers() is left to its caller: the admin shows it,
+ * the cron job logs it.
  *
  * Pickup points are looked up one by one, as they're chosen, and cached for a day: a point hardly
  * ever moves or closes. Their entries have a tag of their own, so refreshing the carriers keeps
@@ -69,6 +72,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
         private readonly AvailableCarrierFilter $availableCarrierFilter,
         private readonly AccountCache $accountCache,
         private readonly Json $json,
+        private readonly Logger $logger,
     ) {}
 
     /**
@@ -111,6 +115,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
         try {
             $carriers = $this->fetch();
         } catch (PolkurierException $e) {
+            $this->logger->warning('Polkurier carrier list unavailable', ['exception' => $e]);
             $this->polkurierCache->saveFailure(
                 $key,
                 (string)$this->errorMessageResolver->createPhrase($e),
@@ -191,6 +196,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
         try {
             $point = $this->polkurierClient->getCourier()->getCourierPoint($pointId, $providers);
         } catch (PolkurierException $e) {
+            $this->logger->warning('Polkurier pickup point lookup failed', ['exception' => $e]);
             // Polkurier unreachable or busy: not asked again for a while. A refusal of this point
             // says nothing of the next one.
             if ($this->errorMessageResolver->isTransient($e)) {

@@ -14,7 +14,6 @@ use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Api\Data\CartInterface;
 use Magento\Quote\Model\Quote;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
@@ -35,7 +34,6 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
         private CarrierCatalog $carrierCatalog,
         private CarrierFeatureResolver $carrierFeatureResolver,
         private QuotePointRepositoryInterface $quotePointRepository,
-        private Logger $logger,
     ) {}
 
     public function execute(Observer $observer): void
@@ -95,9 +93,7 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
     {
         try {
             $carrier = $this->carrierCatalog->getCarrier($carrierCode);
-        } catch (PolkurierException $e) {
-            $this->logger->warning('Polkurier carrier list unavailable for cash on delivery', ['exception' => $e]);
-
+        } catch (PolkurierException) {
             return true;
         }
         if ($carrier === null || !$this->carrierFeatureResolver->isCodAvailable($carrier)) {

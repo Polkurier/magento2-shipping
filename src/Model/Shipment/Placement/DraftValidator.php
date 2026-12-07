@@ -9,7 +9,6 @@ namespace Polkurier\Shipping\Model\Shipment\Placement;
 
 use Magento\Framework\Exception\LocalizedException;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
@@ -31,7 +30,6 @@ readonly class DraftValidator
         private CreateOrderMessageMapper $createOrderMessageMapper,
         private Validator $validator,
         private ErrorMessageResolver $errorMessageResolver,
-        private Logger $logger,
     ) {}
 
     /**
@@ -61,12 +59,7 @@ readonly class DraftValidator
     {
         try {
             $carrier = $this->carrierCatalog->getCarrier($carrierCode);
-        } catch (PolkurierException $e) {
-            $this->logger->warning(
-                'Polkurier carrier list unavailable to check the shipment type',
-                ['exception' => $e],
-            );
-
+        } catch (PolkurierException) {
             return;
         }
         if ($carrier === null) {

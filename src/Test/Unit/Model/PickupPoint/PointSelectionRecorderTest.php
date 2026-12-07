@@ -14,7 +14,6 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -244,16 +243,13 @@ class PointSelectionRecorderTest extends TestCase
         $config = $this->createStub(ConfigProvider::class);
         $config->method('getMapPointFunctions')->willReturn([PointFunctionEnum::Collect]);
 
-        $logger = $this->createStub(Logger::class);
-
         return new PointSelectionRecorder(
             $store,
             $points,
             $catalog,
             $features,
-            new PointFinder($catalog, $features, $logger),
+            new PointFinder($catalog, $features),
             $config,
-            $logger,
         );
     }
 

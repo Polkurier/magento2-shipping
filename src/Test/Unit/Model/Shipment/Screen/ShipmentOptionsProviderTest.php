@@ -15,7 +15,6 @@ use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\AddressInterface;
 use Polkurier\Shipping\Api\Data\BankAccountInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\DefaultSenderPointManager;
@@ -31,12 +30,7 @@ use Polkurier\Webservice\Exception\ConnectionException;
 #[AllowMockObjectsWithoutExpectations]
 class ShipmentOptionsProviderTest extends TestCase
 {
-    /**
-     * @var string[]
-     */
-    private array $logged = [];
-
-    public function testAnUnreadableCarrierListSaysWhyOnceLogged(): void
+    public function testAnUnreadableCarrierListSaysWhy(): void
     {
         $options = $this->createProvider(new ConnectionException('Timed out.'));
 
@@ -46,7 +40,6 @@ class ShipmentOptionsProviderTest extends TestCase
             'Polkurier could not be reached, or did not answer in time: Timed out.',
             $options->getCarriersError(),
         );
-        self::assertCount(1, $this->logged);
     }
 
     public function testAReadListHasNoError(): void
@@ -55,7 +48,6 @@ class ShipmentOptionsProviderTest extends TestCase
 
         self::assertSame(['DPD'], \array_keys($options->getCarriers()));
         self::assertNull($options->getCarriersError());
-        self::assertSame([], $this->logged);
     }
 
     public function testCarriersAreOfferedByNameOrByCodeWithoutOne(): void
@@ -233,7 +225,6 @@ class ShipmentOptionsProviderTest extends TestCase
         $options->_resetState();
 
         self::assertNull($options->getCarriersError());
-        self::assertCount(1, $this->logged);
     }
 
     /**
@@ -298,10 +289,6 @@ class ShipmentOptionsProviderTest extends TestCase
                 return $carriers ?? ['DPD' => new Carrier('DPD', 'DPD', false)];
             });
         }
-        $logger = $this->createStub(Logger::class);
-        $logger->method('warning')->willReturnCallback(function (string $message): void {
-            $this->logged[] = $message;
-        });
         $defaultSenderPoints = $this->createStub(DefaultSenderPointManager::class);
         $defaultSenderPoints->method('getForCarrier')->willReturnCallback(
             static fn(Carrier $carrier): ?string => $carrier->serviceCode === 'INPOST_PACZKOMAT' ? 'KRA01M' : null,
@@ -313,7 +300,6 @@ class ShipmentOptionsProviderTest extends TestCase
             $addresses ?? $this->createStub(AddressRepositoryInterface::class),
             $bankAccounts ?? $this->createStub(BankAccountRepositoryInterface::class),
             new ErrorMessageResolver(),
-            $logger,
             $senders ?? $this->createStub(SenderMapper::class),
             $defaultSenderPoints,
         );

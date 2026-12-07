@@ -14,7 +14,6 @@ use Magento\Store\Model\StoreManagerInterface;
 use Polkurier\Shipping\Api\Data\QuotePointInterface;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
 use Polkurier\Shipping\Controller\Map\Token;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
@@ -43,7 +42,6 @@ readonly class MapConfigProvider implements ConfigProviderInterface
         private Session $checkoutSession,
         private StoreManagerInterface $storeManager,
         private UrlInterface $url,
-        private Logger $logger,
     ) {}
 
     /**
@@ -85,8 +83,7 @@ readonly class MapConfigProvider implements ConfigProviderInterface
                         ];
                     }
                 }
-            } catch (PolkurierException $e) {
-                $this->logger->warning('Pickup point map unavailable in checkout', ['exception' => $e]);
+            } catch (PolkurierException) {
                 $methods = [];
             }
             if ($methods !== []) {

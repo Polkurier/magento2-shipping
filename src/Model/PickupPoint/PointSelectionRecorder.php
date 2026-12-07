@@ -10,7 +10,6 @@ namespace Polkurier\Shipping\Model\PickupPoint;
 use Magento\Framework\Exception\InputException;
 use Magento\Quote\Api\Data\CartInterface;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
@@ -37,7 +36,6 @@ readonly class PointSelectionRecorder
         private CarrierFeatureResolver $carrierFeatureResolver,
         private PointFinder $pointFinder,
         private ConfigProvider $configProvider,
-        private Logger $logger,
     ) {}
 
     /**
@@ -63,11 +61,7 @@ readonly class PointSelectionRecorder
 
         try {
             $carrier = $this->carrierCatalog->getCarrier($methodCode);
-        } catch (PolkurierException $e) {
-            $this->logger->warning(
-                'Polkurier carrier list unavailable while saving the pickup point',
-                ['exception' => $e],
-            );
+        } catch (PolkurierException) {
             $carrier = null;
         }
         $required = $carrier !== null && $this->carrierFeatureResolver->isRecipientPointRequired($carrier);

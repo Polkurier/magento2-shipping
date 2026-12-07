@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Api\Data\QuotePointInterface;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -42,11 +41,6 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
     private array $points = [];
 
     private bool $outage = false;
-
-    /**
-     * @var string[]
-     */
-    private array $warnings = [];
 
     public function testACarrierThatCollectsKeepsCashOnDelivery(): void
     {
@@ -101,7 +95,6 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
         $this->outage = true;
 
         self::assertTrue($this->isAvailable('cashondelivery', ['polkurier_UPS']));
-        self::assertCount(1, $this->warnings);
     }
 
     public function testInMultiAddressCheckoutEveryPolkurierAddressMustCollect(): void
@@ -209,11 +202,7 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
 
                 return $point;
             });
-        $logger = $this->createStub(Logger::class);
-        $logger->method('warning')->willReturnCallback(function (string|\Stringable $message): void {
-            $this->warnings[] = (string)$message;
-        });
 
-        return new RestrictCashOnDeliveryObserver($config, $catalog, $features, $store, $logger);
+        return new RestrictCashOnDeliveryObserver($config, $catalog, $features, $store);
     }
 }

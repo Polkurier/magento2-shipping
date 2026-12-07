@@ -16,7 +16,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Api\Data\CarrierConfigInterface;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
@@ -108,7 +107,6 @@ class MapConfigProviderTest extends TestCase
             $this->createStub(Session::class),
             $storeManager,
             $url,
-            $this->createStub(Logger::class),
         );
     }
 }

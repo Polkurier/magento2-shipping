@@ -15,7 +15,6 @@ use Polkurier\Shipping\Api\Data\PackTemplateInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
 use Polkurier\Shipping\Api\OrderPointRepositoryInterface;
 use Polkurier\Shipping\Api\PackTemplateRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
@@ -53,7 +52,6 @@ readonly class DefaultDraftBuilder
         private OrderAmountCalculator $orderAmountCalculator,
         private ItemFactory $itemFactory,
         private AutoPacker $autoPacker,
-        private Logger $logger,
         private SenderMapper $senderMapper,
         private DefaultSenderPointManager $defaultSenderPointManager,
     ) {}
@@ -196,9 +194,7 @@ readonly class DefaultDraftBuilder
     {
         try {
             return $this->carrierCatalog->getCarrier($code);
-        } catch (PolkurierException $e) {
-            $this->logger->warning('Polkurier carrier list unavailable for the shipment draft', ['exception' => $e]);
-
+        } catch (PolkurierException) {
             return null;
         }
     }

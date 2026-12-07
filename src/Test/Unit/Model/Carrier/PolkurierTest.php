@@ -280,6 +280,7 @@ class PolkurierTest extends SdkTestCase
             new AvailableCarrierFilter($config),
             new AccountCache($this->createStub(PolkurierCache::class), new Json(), $config),
             new Json(),
+            $this->createStub(Logger::class),
         );
 
         $resultFactory = $this->createStub(ResultFactory::class);
@@ -314,7 +315,6 @@ class PolkurierTest extends SdkTestCase
                 'TIER_WEIGHT' => new TieredPriceCalculator(false, true),
             ]),
             new WeightUnitConverter($scopeConfig, MagentoMeasures::createCarrierHelper()),
-            $this->createStub(Logger::class),
             $tokens,
             $appState,
             $config,

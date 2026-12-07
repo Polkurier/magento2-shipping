@@ -14,12 +14,12 @@ use Magento\Store\Model\StoreManagerInterface;
 use Polkurier\Shipping\Api\Data\QuotePointInterface;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
 use Polkurier\Shipping\Controller\Map\Token;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
+use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Enum\Courier\PointFunctionEnum;
 use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
@@ -43,7 +43,6 @@ readonly class MapConfigProvider implements ConfigProviderInterface
         private Session $checkoutSession,
         private StoreManagerInterface $storeManager,
         private UrlInterface $url,
-        private Logger $logger,
     ) {}
 
     /**
@@ -59,43 +58,63 @@ readonly class MapConfigProvider implements ConfigProviderInterface
     }
 
     /**
-     * What the storefront's point picker needs, for the regular checkout and each address of the
-     * multi-address one alike.
+     * The map's own settings, for any page that opens it (see the polkurier_points_map layout
+     * handle): the token, where the map comes from and how it starts, the point filters, and the
+     * point networks it shows for each method that delivers to a point. No method when Polkurier
+     * can't be asked: the map isn't offered then.
+     *
+     * @return array<string, mixed>
+     */
+    public function getMapSettings(): array
+    {
+        return $this->buildMapSettings($this->getPointCarriers());
+    }
+
+    /**
+     * What the regular checkout's point picker needs: the map's settings, and for each method that
+     * delivers to a point whether it must and whether its carrier collects cash on delivery, with
+     * the point already chosen.
      *
      * @param QuotePointInterface|null $point the point already chosen, if any
      *
      * @return array<string, mixed>
      */
-    public function getMapConfig(?QuotePointInterface $point): array
+    private function getMapConfig(?QuotePointInterface $point): array
     {
-        $store = $this->storeManager->getStore();
-        $storeId = (int)$store->getId();
-        $methods = [];
-        $token = ['token' => '', 'expires' => 0];
-
-        if ($this->configProvider->isActive($storeId)) {
-            try {
-                foreach ($this->carrierConfigProvider->getActive() as $code => $carrierConfig) {
-                    $carrier = $this->carrierCatalog->getCarrier($code);
-                    if ($carrier !== null && $this->carrierFeatureResolver->isRecipientPointAllowed($carrier)) {
-                        $methods[$code] = [
-                            'providers' => $this->carrierFeatureResolver->getPointProviders($carrier),
-                            'required' => $this->carrierFeatureResolver->isRecipientPointRequired($carrier),
-                            'cod' => $this->carrierFeatureResolver->isCodAvailable($carrier),
-                        ];
-                    }
-                }
-            } catch (PolkurierException $e) {
-                $this->logger->warning('Pickup point map unavailable in checkout', ['exception' => $e]);
-                $methods = [];
-            }
-            if ($methods !== []) {
-                // Without a token now, the page asks for one when the map is opened; methods that
-                // need a point are only offered while there's a map
-                // ({@see \Polkurier\Shipping\Model\Carrier\RateCollector}).
-                $token = $this->mapTokenProvider->getTokenWithExpiry();
-            }
+        $carriers = $this->getPointCarriers();
+        $config = $this->buildMapSettings($carriers);
+        foreach ($carriers as $code => $carrier) {
+            $config['methods']->{$code} += [
+                'required' => $this->carrierFeatureResolver->isRecipientPointRequired($carrier),
+                'cod' => $this->carrierFeatureResolver->isCodAvailable($carrier),
+            ];
         }
+
+        return $config + [
+            'selected' => $point === null ? null : [
+                'method' => $point->getMethodCode(),
+                'id' => $point->getPointId(),
+                'label' => (string)$point->getPointLabel(),
+                'cod' => $point->getPointCod(),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, Carrier> $carriers the carriers whose methods deliver to a point, by code
+     *
+     * @return array<string, mixed>
+     */
+    private function buildMapSettings(array $carriers): array
+    {
+        $storeId = (int)$this->storeManager->getStore()->getId();
+        $methods = [];
+        foreach ($carriers as $code => $carrier) {
+            $methods[$code] = ['providers' => $this->carrierFeatureResolver->getPointProviders($carrier)];
+        }
+        // Without a token now, the page asks for one when the map is opened; methods that need a
+        // point are only offered while there's a map ({@see \Polkurier\Shipping\Model\Carrier\RateCollector}).
+        $token = $methods !== [] ? $this->mapTokenProvider->getTokenWithExpiry() : ['token' => '', 'expires' => 0];
 
         return [
             'methods' => (object)$methods,
@@ -112,13 +131,34 @@ readonly class MapConfigProvider implements ConfigProviderInterface
                 static fn(PointFunctionEnum $function): string => $function->value,
                 $this->configProvider->getMapPointFunctions($storeId),
             ),
-            'selected' => $point === null ? null : [
-                'method' => $point->getMethodCode(),
-                'id' => $point->getPointId(),
-                'label' => (string)$point->getPointLabel(),
-                'cod' => $point->getPointCod(),
-            ],
+            // Shipping methods name the method's carrier after it: "polkurier_DPD".
             'carrierCode' => Polkurier::CODE,
         ];
+    }
+
+    /**
+     * The carriers switched on whose methods deliver to a point, by code; none when Polkurier can't
+     * be asked.
+     *
+     * @return array<string, Carrier>
+     */
+    private function getPointCarriers(): array
+    {
+        if (!$this->configProvider->isActive((int)$this->storeManager->getStore()->getId())) {
+            return [];
+        }
+        $carriers = [];
+        try {
+            foreach ($this->carrierConfigProvider->getActive() as $code => $carrierConfig) {
+                $carrier = $this->carrierCatalog->getCarrier($code);
+                if ($carrier !== null && $this->carrierFeatureResolver->isRecipientPointAllowed($carrier)) {
+                    $carriers[$code] = $carrier;
+                }
+            }
+        } catch (PolkurierException) {
+            return [];
+        }
+
+        return $carriers;
     }
 }

@@ -10,7 +10,7 @@ namespace Polkurier\Shipping\Test\Unit\ViewModel\Adminhtml;
 use Magento\Backend\Model\UrlInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\AuthorizationInterface;
-use Magento\Framework\Serialize\Serializer\Json;
+use Magento\Framework\Serialize\Serializer\JsonHexTag;
 use Magento\Sales\Api\ShipmentRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Shipment as MagentoShipmentModel;
@@ -205,7 +205,7 @@ class LabelOptionsTest extends TestCase
             $this->createStub(CodType::class),
             $this->createStub(CodReturnType::class),
             $this->createStub(PickupMode::class),
-            new Json(),
+            new JsonHexTag(),
             $this->createStub(OrderAmountCalculator::class),
             $shipments,
             $native,

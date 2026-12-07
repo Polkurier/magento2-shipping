@@ -25,8 +25,6 @@ define(['ko'], function (ko) {
     }
 
     return {
-        config: config,
-
         /**
          * @param {Object} method a shipping rate
          * @returns {Boolean}
@@ -57,14 +55,6 @@ define(['ko'], function (ko) {
          */
         isCollectingCod: function (methodCode) {
             return this.hasMap(methodCode) && !!methods[methodCode].cod;
-        },
-
-        /**
-         * @param {String} methodCode
-         * @returns {String[]}
-         */
-        getProviders: function (methodCode) {
-            return this.hasMap(methodCode) ? methods[methodCode].providers : [];
         },
 
         /**

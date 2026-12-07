@@ -80,18 +80,20 @@ class MapTokenProviderTest extends SdkTestCase
         );
     }
 
-    public function testAFailureIsRememberedForAMoment(): void
+    public function testAFailureIsRememberedForAMomentAndLoggedOnce(): void
     {
         $http = new RecordingClient('<html>Bad gateway</html>');
+        $logger = $this->createMock(Logger::class);
+        $logger->expects(self::once())->method('warning');
         try {
-            $this->createProvider($http)->getToken();
+            $this->createProvider($http, $logger)->getToken();
             self::fail('The failure is reported.');
         } catch (PolkurierException) {
         }
 
         $this->expectException(RecentFailureException::class);
         try {
-            $this->createProvider($http)->getToken();
+            $this->createProvider($http, $logger)->getToken();
         } finally {
             self::assertSame(1, $http->countRequests(), 'The next request is told without asking again.');
             self::assertSame([PolkurierCache::FAILURE_LIFETIME], \array_values($this->cache->lifetimes));

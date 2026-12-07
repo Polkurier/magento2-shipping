@@ -17,10 +17,10 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Api\Data\QuotePointInterface;
-use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
+use Polkurier\Shipping\Api\PickupPointManagementInterface;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
+use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Observer\Checkout\RestrictCashOnDeliveryObserver;
 use Polkurier\Webservice\Dto\Response\Carrier;
@@ -42,11 +42,6 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
     private array $points = [];
 
     private bool $outage = false;
-
-    /**
-     * @var string[]
-     */
-    private array $warnings = [];
 
     public function testACarrierThatCollectsKeepsCashOnDelivery(): void
     {
@@ -101,7 +96,6 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
         $this->outage = true;
 
         self::assertTrue($this->isAvailable('cashondelivery', ['polkurier_UPS']));
-        self::assertCount(1, $this->warnings);
     }
 
     public function testInMultiAddressCheckoutEveryPolkurierAddressMustCollect(): void
@@ -197,23 +191,23 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
         $features = $this->createStub(CarrierFeatureResolver::class);
         $features->method('isCodAvailable')
             ->willReturnCallback(fn(Carrier $carrier): bool => $this->collects[$carrier->serviceCode]);
-        $store = $this->createStub(QuotePointRepositoryInterface::class);
-        $store->method('getForQuote')
-            ->willReturnCallback(function (int $quoteId, int $addressId): ?QuotePointInterface {
-                if (!isset($this->points[$addressId])) {
+        // The selected point counts only for its own method, and refuses cash when it says so.
+        $points = $this->createStub(PickupPointManagementInterface::class);
+        $points->method('getSelectedPoint')->willReturnCallback(
+            function (int $cartId, string $method, ?int $addressId): ?QuotePointInterface {
+                [$code, $cod] = $this->points[$addressId ?? 0] ?? [null, null];
+                if ($code === null || $code !== Polkurier::extractMethodCode($method)) {
                     return null;
                 }
                 $point = $this->createStub(QuotePointInterface::class);
-                $point->method('getMethodCode')->willReturn($this->points[$addressId][0]);
-                $point->method('getPointCod')->willReturn($this->points[$addressId][1]);
+                $point->method('getPointCod')->willReturn($cod);
 
                 return $point;
-            });
-        $logger = $this->createStub(Logger::class);
-        $logger->method('warning')->willReturnCallback(function (string|\Stringable $message): void {
-            $this->warnings[] = (string)$message;
-        });
+            },
+        );
+        $points->method('isCodRefused')
+            ->willReturnCallback(fn(QuotePointInterface $point): bool => $point->getPointCod() === false);
 
-        return new RestrictCashOnDeliveryObserver($config, $catalog, $features, $store, $logger);
+        return new RestrictCashOnDeliveryObserver($config, $catalog, $features, $points);
     }
 }

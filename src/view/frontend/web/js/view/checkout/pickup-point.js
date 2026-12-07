@@ -34,7 +34,7 @@ define([
         getPointLabel: function (methodCode) {
             const point = pickupPoint.get(methodCode);
 
-            return point ? '[' + point.id + '] ' + point.label : $t('No pickup point chosen');
+            return point ? '[' + point.id + ']' + (point.label ? ' ' + point.label : '') : $t('No pickup point chosen');
         },
 
         /**
@@ -60,10 +60,11 @@ define([
             this.select(method);
 
             pointsMap.open(
-                pickupPoint.config,
-                pickupPoint.getProviders(methodCode),
-                // The postcode alone: a city typed afterwards can't contradict it.
-                address && address.postcode ? String(address.postcode).trim() : '',
+                {
+                    shippingMethod: method.carrier_code + '_' + methodCode,
+                    // The postcode alone: a city typed afterwards can't contradict it.
+                    searchQuery: address && address.postcode ? String(address.postcode).trim() : ''
+                },
                 function (point) {
                     pickupPoint.set(methodCode, point);
                 }

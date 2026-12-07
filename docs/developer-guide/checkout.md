@@ -81,22 +81,24 @@ shipping step: a point chosen on the map
         │                      sent as pickup_point_id, an extension attribute of
         │                      ShippingInformationInterface; no point, no next step
         │
-PointSelectionRecorder::select()
-├── not a Polkurier method ..................................... stored point removed
-├── no point, or a method that takes none
+Plugin\Checkout\ShippingInformationManagementPlugin
+├── a method to the door, or another carrier's ................. selected point cleared
+├── no point sent
 │   ├── the method needs a point ............................... refused
-│   └── otherwise .............................................. stored point removed
-└── point looked up with Polkurier
+│   └── otherwise .............................................. selected point cleared
+└── PickupPointManagementInterface::selectPoint()
     ├── unknown, closed, or lacking a function the map
     │   requires (Show only points that) ....................... refused
-    ├── found .................................................. stored with its address and
-    │                                                            whether it takes cash on delivery
-    └── Polkurier can't be asked ............................... stored as typed
+    ├── found .................................................. stored with its name and address
+    │                                                            as the label, and whether it takes
+    │                                                            cash on delivery
+    └── Polkurier can't be asked ............................... stored by its code alone
         │
 polkurier_quote_point                          the point stored for the cart
         │
 sales_model_service_quote_submit_before
-├── the method needs a point and none is stored for it ......... refused; not for admin orders
+├── the method needs a point and none is selected for it ....... refused; not for admin orders,
+│                                                                nor when Polkurier can't be asked
 └── the point is added to the order's shipping description
         │
 sales_model_service_quote_submit_success
@@ -110,11 +112,11 @@ new shipment                                   the default draft's recipient poi
 └── Polkurier order placed with another carrier or point ....... the order's point follows it
 ```
 
-The shipping description reads, for example, "Paczkomat InPost, pickup point WAW01A (address)"; the
-address is left out when it would overflow the 255-character column. Magento prints that
-description in e-mails, the customer's account, invoices, packing slips and PDFs. How the order's
-point follows its Polkurier orders, and how the customer's choice is kept, is in
-[Shipments](shipments.md#the-orders-shipping).
+The shipping description reads, for example, "Paczkomat InPost, pickup point WAW01A (name and
+address)"; the name and address are left out when they would overflow the 255-character column.
+Magento prints that description in e-mails, the customer's account, invoices, packing slips and
+PDFs. How the order's point follows its Polkurier orders, and how the customer's choice is kept, is
+in [Shipments](shipments.md#the-orders-shipping).
 
 On the order, the point is the `polkurier_point` extension attribute of
 `Magento\Sales\Api\Data\OrderInterface`.
@@ -125,8 +127,10 @@ code that reads and writes the stored points. They return
 [`Api\Data\QuotePointInterface`](../../src/Api/Data/QuotePointInterface.php) and
 [`Api\Data\OrderPointInterface`](../../src/Api/Data/OrderPointInterface.php).
 [`OrderPointRepositoryInterface::copyFromQuote()`](../../src/Api/OrderPointRepositoryInterface.php)
-copies the point chosen at checkout to an order. To record a point with the checks above, call
-[`Model\PickupPoint\PointSelectionRecorder::select()`](../../src/Model/PickupPoint/PointSelectionRecorder.php).
+copies the point chosen at checkout to an order. To select a point with the checks above, call
+[`Api\PickupPointManagementInterface::selectPoint()`](../../src/Api/PickupPointManagementInterface.php)
+(see [Service contracts](service-contracts.md)). A point's label is its name, when Polkurier gives
+one, and its address; it's null for a point stored while Polkurier couldn't be asked.
 
 ## Cash on delivery at checkout
 
@@ -148,7 +152,8 @@ Magento's multi-address checkout is supported by a separate bridge module,
 `polkurier/magento2-multishipping` (`Polkurier_Multishipping`), which requires this module and
 `magento/module-multishipping`. Its developer guide describes it.
 
-The bridge uses this module's pickup points as they are. Points are stored per quote address
+The bridge builds on this module's public contract (see [Service contracts](service-contracts.md)):
+pickup points, carrier logos, the carrier's code and the map. Points are stored per quote address
 (`polkurier_quote_point.quote_address_id`, 0 in the regular checkout), with the same checks, map
 and shipping description as the regular checkout. Cash on delivery is restricted for every address
 of a multi-address cart.

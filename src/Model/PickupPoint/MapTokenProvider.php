@@ -23,7 +23,8 @@ use Polkurier\Webservice\Exception\Exception as PolkurierException;
  * Tokens live four hours and old ones keep working, so one is cached for a little less: a page that
  * keeps one asks for a fresh one before it runs out (getExpiry()).
  * Checkout asks for it with every rate estimate, so a failed or empty answer is remembered for a
- * moment too, and the API isn't asked again with every keystroke of an address.
+ * moment too, and the API isn't asked again with every keystroke of an address. A failure is logged
+ * once, when Polkurier is asked.
  */
 class MapTokenProvider implements ResetAfterRequestInterface
 {
@@ -76,6 +77,7 @@ class MapTokenProvider implements ResetAfterRequestInterface
         try {
             $token = $this->polkurierClient->getGeo()->getMapToken()->token;
         } catch (PolkurierException $e) {
+            $this->logger->warning('Pickup point map token unavailable', ['exception' => $e]);
             $this->polkurierCache->saveFailure(
                 $key,
                 (string)$this->errorMessageResolver->createPhrase($e),
@@ -114,7 +116,7 @@ class MapTokenProvider implements ResetAfterRequestInterface
 
     /**
      * The token and when it runs out, for a page to open the map with; empty and 0 when it can't be
-     * obtained, which is logged.
+     * obtained.
      *
      * @return array{token: string, expires: int}
      */
@@ -122,9 +124,7 @@ class MapTokenProvider implements ResetAfterRequestInterface
     {
         try {
             return ['token' => $this->getToken(), 'expires' => $this->getExpiry()];
-        } catch (PolkurierException $e) {
-            $this->logger->warning('Pickup point map token unavailable', ['exception' => $e]);
-
+        } catch (PolkurierException) {
             return ['token' => '', 'expires' => 0];
         }
     }

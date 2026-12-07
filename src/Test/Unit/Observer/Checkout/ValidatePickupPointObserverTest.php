@@ -9,33 +9,70 @@ namespace Polkurier\Shipping\Test\Unit\Observer\Checkout;
 
 use Magento\Framework\Event;
 use Magento\Framework\Event\Observer;
+use Magento\Framework\Exception\InputException;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Polkurier\Shipping\Model\PickupPoint\PointSelectionRecorder;
+use Polkurier\Shipping\Api\Data\QuotePointInterface;
+use Polkurier\Shipping\Api\PickupPointManagementInterface;
 use Polkurier\Shipping\Observer\Checkout\ValidatePickupPointObserver;
+use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
 
 #[CoversClass(ValidatePickupPointObserver::class)]
 #[AllowMockObjectsWithoutExpectations]
 class ValidatePickupPointObserverTest extends TestCase
 {
-    public function testAPolkurierOrderIsCheckedForItsMethodsPoint(): void
-    {
-        $selection = $this->createMock(PointSelectionRecorder::class);
-        $selection->expects(self::once())->method('requirePoint')->with(self::anything(), 'INPOST_PACZKOMAT');
+    private PointRequirementEnum|LocalizedException $requirement = PointRequirementEnum::Required;
 
-        (new ValidatePickupPointObserver($selection))->execute($this->createEvent('polkurier_INPOST_PACZKOMAT'));
+    private ?QuotePointInterface $selected = null;
+
+    public function testAMethodThatNeedsAPointNeedsOneSelectedForIt(): void
+    {
+        $this->expectException(InputException::class);
+        $this->expectExceptionMessage('Choose a pickup point for the selected delivery method.');
+
+        $this->createObserver()->execute($this->createEvent('polkurier_INPOST_PACZKOMAT'));
     }
 
-    public function testOtherCarriersAndVirtualOrdersArentChecked(): void
+    public function testWithAPointSelectedOrNoneNeededTheOrderGoesOn(): void
     {
-        $selection = $this->createMock(PointSelectionRecorder::class);
-        $selection->expects(self::never())->method('requirePoint');
+        $this->selected = $this->createStub(QuotePointInterface::class);
+        $this->createObserver()->execute($this->createEvent('polkurier_INPOST_PACZKOMAT'));
 
-        (new ValidatePickupPointObserver($selection))->execute($this->createEvent('flatrate_flatrate'));
-        (new ValidatePickupPointObserver($selection))->execute($this->createEvent('polkurier_INPOST_PACZKOMAT', true));
+        $this->selected = null;
+        $this->requirement = PointRequirementEnum::Optional;
+        $this->createObserver()->execute($this->createEvent('polkurier_DPD_PICKUP'));
+        $this->requirement = PointRequirementEnum::None;
+        $this->createObserver()->execute($this->createEvent('flatrate_flatrate'));
+
+        $this->addToAssertionCount(3);
+    }
+
+    public function testWhenPolkurierCantBeAskedOrTheOrderIsVirtualTheOrderGoesOn(): void
+    {
+        $this->createObserver()->execute($this->createEvent('polkurier_INPOST_PACZKOMAT', true));
+        $this->requirement = new LocalizedException(__('Polkurier didn\'t answer.'));
+        $this->createObserver()->execute($this->createEvent('polkurier_INPOST_PACZKOMAT'));
+
+        $this->addToAssertionCount(2);
+    }
+
+    private function createObserver(): ValidatePickupPointObserver
+    {
+        $points = $this->createStub(PickupPointManagementInterface::class);
+        $points->method('getPointRequirement')->willReturnCallback(function (): PointRequirementEnum {
+            if ($this->requirement instanceof LocalizedException) {
+                throw $this->requirement;
+            }
+
+            return $this->requirement;
+        });
+        $points->method('getSelectedPoint')->willReturnCallback(fn(): ?QuotePointInterface => $this->selected);
+
+        return new ValidatePickupPointObserver($points);
     }
 
     private function createEvent(string $method, bool $virtual = false): Observer
@@ -47,10 +84,11 @@ class ValidatePickupPointObserverTest extends TestCase
         $address->method('getShippingMethod')->willReturn($method);
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getShippingAddress', 'isVirtual'])
+            ->onlyMethods(['getShippingAddress', 'isVirtual', 'getId'])
             ->getMock();
         $quote->method('getShippingAddress')->willReturn($address);
         $quote->method('isVirtual')->willReturn($virtual);
+        $quote->method('getId')->willReturn(5);
 
         return new Observer(['event' => new Event(['quote' => $quote])]);
     }

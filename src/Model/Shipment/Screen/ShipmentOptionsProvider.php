@@ -12,7 +12,6 @@ use Polkurier\Shipping\Api\AddressRepositoryInterface;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\AddressInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\DefaultSenderPointManager;
@@ -39,7 +38,6 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
         private readonly AddressRepositoryInterface $addressRepository,
         private readonly BankAccountRepositoryInterface $bankAccountRepository,
         private readonly ErrorMessageResolver $errorMessageResolver,
-        private readonly Logger $logger,
         private readonly SenderMapper $senderMapper,
         private readonly DefaultSenderPointManager $defaultSenderPointManager,
     ) {}
@@ -53,13 +51,7 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
             return $this->carrierCatalog->getCarriers();
         } catch (PolkurierException $e) {
             // The page still opens, so the merchant can see the rest; the reason goes with it.
-            if ($this->failure === null) {
-                $this->failure = (string)$this->errorMessageResolver->createPhrase($e);
-                $this->logger->warning(
-                    'Polkurier: the carrier list could not be read for a shipment page',
-                    ['exception' => $e],
-                );
-            }
+            $this->failure ??= (string)$this->errorMessageResolver->createPhrase($e);
 
             return [];
         }

@@ -1,0 +1,18 @@
+<?php
+/**
+ * Copyright (c) 2026 Polkurier.pl
+ * Licensed under the MIT License, see LICENSE.md
+ */
+declare(strict_types=1);
+
+/** @var \Magento\Framework\View\Element\Template $block */
+/** @var \Polkurier\Shipping\ViewModel\PointsMap $viewModel */
+$viewModel = $block->getData('view_model');
+?>
+<script type="text/x-magento-init">
+    {
+        "*": {
+            "Polkurier_Shipping/js/points-map-settings": <?= /* @noEscape */ $viewModel->getSettingsJson() ?>
+        }
+    }
+</script>

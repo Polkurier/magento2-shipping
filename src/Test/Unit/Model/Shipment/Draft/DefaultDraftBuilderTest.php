@@ -17,7 +17,6 @@ use Polkurier\Shipping\Api\Data\PackTemplateInterface;
 use Polkurier\Shipping\Api\OrderPointRepositoryInterface;
 use Polkurier\Shipping\Api\PackTemplateRepositoryInterface;
 use Polkurier\Shipping\Enum\Config\ParcelWeightEnum;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -143,7 +142,6 @@ class DefaultDraftBuilderTest extends TestCase
             $amounts,
             $this->createStub(ItemFactory::class),
             $autoPacker,
-            $this->createStub(Logger::class),
             $this->createStub(SenderMapper::class),
             $this->createStub(DefaultSenderPointManager::class),
         );

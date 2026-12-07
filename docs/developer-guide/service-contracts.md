@@ -21,7 +21,12 @@ module itself uses have no interface there, such as the synchronization with the
 | [`AddressRepositoryInterface`](../../src/Api/AddressRepositoryInterface.php), [`BankAccountRepositoryInterface`](../../src/Api/BankAccountRepositoryInterface.php), [`PackTemplateRepositoryInterface`](../../src/Api/PackTemplateRepositoryInterface.php) | the synced settings; saving through a repository doesn't push to Polkurier. Besides `getList()`, these methods return the entries a shipment can use, default first, then by name, leaving out entries deleted but not yet synchronized: `getSenderAddresses()` and `getDefaultSenderAddress()`, [`BankAccountRepositoryInterface::getAvailable()`](../../src/Api/BankAccountRepositoryInterface.php) and `getPreferred()` (the default, or else the first), [`PackTemplateRepositoryInterface::getAvailable()`](../../src/Api/PackTemplateRepositoryInterface.php) and `getDefault()` |
 | [`PolkurierClientInterface`](../../src/Api/PolkurierClientInterface.php) | the Polkurier API with the shop's account: every service of the SDK (`getCourier()`, `getOrders()`, `getInvoices()`, `getTickets()`…), set up as the module uses them; see [Extending](extending.md#calling-polkurier-from-your-own-code) |
 | [`OrderPointRepositoryInterface`](../../src/Api/OrderPointRepositoryInterface.php), [`QuotePointRepositoryInterface`](../../src/Api/QuotePointRepositoryInterface.php) | the pickup point of an order, and the one chosen at checkout (per shipping address in multi-address checkout); `copyFromQuote()` copies the checkout's point to the order |
+| [`PickupPointManagementInterface`](../../src/Api/PickupPointManagementInterface.php) | the pickup point a customer selects at checkout for a shipping method: `selectPoint()` checks it with Polkurier and stores it, `clearPoint()`, `getSelectedPoint()` (only a point selected for that method), `getPointRequirement()` (the SDK's `PointRequirementEnum`; it throws a `LocalizedException` when Polkurier can't be asked, which a checkout catches to go on), `isCodRefused()` and `describePoint()`. The multi-address checkout names the shipping address; null is the single-address checkout's point, even on a cart Magento still marks multi-address |
+| [`CarrierLogoProviderInterface`](../../src/Api/CarrierLogoProviderInterface.php) | the logo uploaded for a shipping method's carrier |
 | [`ShippingChoiceRepositoryInterface`](../../src/Api/ShippingChoiceRepositoryInterface.php) | the shipping the customer chose, kept while the order shows the carrier or point it was actually sent with; orders also carry it in their `polkurier_shipping_choice` extension attribute |
+
+The carrier's code, [`Model\Carrier\Polkurier::CODE`](../../src/Model/Carrier/Polkurier.php), the
+part of its shipping methods before the account carrier's code ("polkurier_DPD"), is `@api` too.
 
 One enum is part of the API too, also `@api`:
 [`Enum\Sdk\ApiEventEnum`](../../src/Enum/Sdk/ApiEventEnum.php), the module's events with their names
@@ -46,6 +51,16 @@ Every [`ShipmentManagementInterface`](../../src/Api/ShipmentManagementInterface.
 SDK failures into a `Magento\Framework\Exception\LocalizedException` with a message a merchant can
 act on. An unclear outcome doesn't throw: the shipment comes back as `unknown` and must be
 reconciled before the order is sent again.
+
+## The pickup point map
+
+The map is a storefront component, with a front-end contract:
+`Polkurier_Shipping/js/model/points-map`, whose `open({shippingMethod, searchQuery}, onChoose)`
+shows the map for a shipping method and gives `onChoose` the point the customer picks (`id`, and
+`label` and `cod` for display, as the map says). A page other than the checkout puts the map's
+settings on itself with the layout handle `polkurier_points_map` (`<update
+handle="polkurier_points_map"/>`); the checkout has them in its configuration. The point picked is
+then selected with `PickupPointManagementInterface::selectPoint()`, which checks it with Polkurier.
 
 ## Order data
 

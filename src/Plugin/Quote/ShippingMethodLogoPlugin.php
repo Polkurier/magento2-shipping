@@ -11,9 +11,8 @@ use Magento\Quote\Api\Data\ShippingMethodExtensionFactory;
 use Magento\Quote\Api\Data\ShippingMethodInterface;
 use Magento\Quote\Model\Cart\ShippingMethodConverter;
 use Magento\Store\Model\StoreManagerInterface;
-use Polkurier\Shipping\Model\Carrier\CarrierLogoStorage;
+use Polkurier\Shipping\Api\CarrierLogoProviderInterface;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
-use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 
 /**
  * Adds the carrier's logo to each of the module's shipping methods, as the "method_logo"
@@ -23,8 +22,7 @@ readonly class ShippingMethodLogoPlugin
 {
     public function __construct(
         private ShippingMethodExtensionFactory $extensionFactory,
-        private CarrierConfigProvider $carrierConfigProvider,
-        private CarrierLogoStorage $carrierLogoStorage,
+        private CarrierLogoProviderInterface $carrierLogoProvider,
         private StoreManagerInterface $storeManager,
     ) {}
 
@@ -42,8 +40,10 @@ readonly class ShippingMethodLogoPlugin
             return $result;
         }
         $store = $rateModel->getAddress()?->getQuote()?->getStore() ?? $this->storeManager->getStore();
-        $config = $this->carrierConfigProvider->get((string)$result->getMethodCode());
-        $logo = $config !== null ? $this->carrierLogoStorage->getUrlFor($config, (int)$store->getId()) : null;
+        $logo = $this->carrierLogoProvider->getLogoUrl(
+            Polkurier::buildShippingMethod((string)$result->getMethodCode()),
+            (int)$store->getId(),
+        );
         if ($logo === null) {
             return $result;
         }

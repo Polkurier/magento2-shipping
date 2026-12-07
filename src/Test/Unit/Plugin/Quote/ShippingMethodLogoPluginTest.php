@@ -75,6 +75,29 @@ class ShippingMethodLogoPluginTest extends TestCase
         self::assertNull($other->getExtensionAttributes()?->getMethodLogo());
     }
 
+    public function testALogoIsFoundByItsShippingMethod(): void
+    {
+        $configs = $this->createStub(CarrierConfigProvider::class);
+        $configs->method('get')->willReturnCallback(
+            fn(string $code): ?CarrierConfig => $code === 'DPD'
+                ? (new CarrierConfig(
+                    $this->createStub(Context::class),
+                    $this->createStub(Registry::class),
+                    new Json(),
+                    $this->createStub(CarrierConfigResource::class),
+                ))->setLogo('shipping/carrier_logos/dpd.png')
+                : null,
+        );
+        $logos = $this->createLogo($configs);
+
+        self::assertSame(
+            'https://shop.example/media/shipping/carrier_logos/dpd.png',
+            $logos->getLogoUrl('polkurier_DPD', 1),
+        );
+        self::assertNull($logos->getLogoUrl('polkurier_UPS'), 'No settings for it.');
+        self::assertNull($logos->getLogoUrl('flatrate_flatrate'));
+    }
+
     public function testOnlyRasterImagesInTheLogoDirectoryAreAccepted(): void
     {
         $logo = $this->createLogo();
@@ -94,11 +117,13 @@ class ShippingMethodLogoPluginTest extends TestCase
             $this->createStub(CarrierConfigResource::class),
         ))->setLogo($file);
         $configs = $this->createStub(CarrierConfigProvider::class);
-        $configs->method('get')->willReturn($config);
+        $configs->method('get')->willReturnCallback(
+            fn(string $code): ?CarrierConfig => $code === 'DPD' ? $config : null,
+        );
         $extensions = $this->createStub(ShippingMethodExtensionFactory::class);
         $extensions->method('create')->willReturnCallback(fn() => $this->createExtension());
 
-        return new ShippingMethodLogoPlugin($extensions, $configs, $this->createLogo(), $this->storeManager());
+        return new ShippingMethodLogoPlugin($extensions, $this->createLogo($configs), $this->storeManager());
     }
 
     /**
@@ -127,13 +152,14 @@ class ShippingMethodLogoPluginTest extends TestCase
         };
     }
 
-    private function createLogo(): CarrierLogoStorage
+    private function createLogo(?CarrierConfigProvider $configs = null): CarrierLogoStorage
     {
         return new CarrierLogoStorage(
             $this->createStub(UploaderFactory::class),
             $this->createStub(Filesystem::class),
             $this->storeManager(),
             $this->createStub(Logger::class),
+            $configs ?? $this->createStub(CarrierConfigProvider::class),
         );
     }
 

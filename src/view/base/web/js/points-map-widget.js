@@ -76,6 +76,15 @@ define([], function () {
         formatAddress: function (point) {
             return point.address
                 || [point.street, [point.zip, point.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        },
+
+        /**
+         * @param {Object} point as the widget returns it
+         * @returns {String} its name, when it has one, and its address: the label a selected point
+         *     is stored with (Polkurier\Shipping\Model\PickupPoint\PickupPointManagement)
+         */
+        formatLabel: function (point) {
+            return [String(point.name || '').trim(), this.formatAddress(point)].filter(Boolean).join(', ');
         }
     };
 });

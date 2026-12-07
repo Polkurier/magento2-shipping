@@ -12,7 +12,7 @@ use Magento\Framework\App\RequestInterface;
 use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
-use Magento\Framework\Serialize\Serializer\Json;
+use Magento\Framework\Serialize\Serializer\JsonHexTag;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Sales\Api\ShipmentRepositoryInterface;
 use Magento\Sales\Model\Order;
@@ -66,7 +66,7 @@ class LabelOptions implements ArgumentInterface, ResetAfterRequestInterface
         private readonly CodType $codTypes,
         private readonly CodReturnType $codReturnTypes,
         private readonly PickupMode $pickupModes,
-        private readonly Json $json,
+        private readonly JsonHexTag $json,
         private readonly OrderAmountCalculator $orderAmountCalculator,
         private readonly ShipmentRepositoryInterface $shipmentRepository,
         private readonly NativeShipmentService $nativeShipmentService,

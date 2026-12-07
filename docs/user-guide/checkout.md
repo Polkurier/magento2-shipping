@@ -62,8 +62,8 @@ This needs the multi-address checkout add-on; see
 ## After the order is placed
 
 The chosen point is saved with the order and named after the shipping method, for example
-"Paczkomat InPost, pickup point WAW01A (ul. Prosta 1, 00-001 Warszawa)". A point with a name shows
-the name before the address.
+"Paczkomat InPost, pickup point WAW29HP (00-508 Warszawa, al. Jerozolimskie 31)". A point with a
+name shows the name before the address.
 
 - **Customers** see it wherever the shipping method is shown: at the payment step, in the order,
   invoice and shipment e-mails, in their account and on printed documents.

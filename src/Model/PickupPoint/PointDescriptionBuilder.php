@@ -9,9 +9,9 @@ namespace Polkurier\Shipping\Model\PickupPoint;
 
 /**
  * The shipping description of an order delivered to a pickup point, with the point: "Paczkomat
- * InPost, pickup point WAW01A (ul. Prosta 1, Warszawa)". It's what Magento prints wherever it
- * names the shipping method, so the customer sees the point in the order's e-mails, their account
- * and printed documents, and the merchant on the order, invoices and packing slips.
+ * InPost, pickup point WAW29HP (00-508 Warszawa, al. Jerozolimskie 31)". It's what Magento prints
+ * wherever it names the shipping method, so the customer sees the point in the order's e-mails,
+ * their account and printed documents, and the merchant on the order, invoices and packing slips.
  */
 readonly class PointDescriptionBuilder
 {

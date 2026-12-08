@@ -70,8 +70,9 @@ Rows with `deleted_at` set are hidden everywhere except in the sync. See
 
 `polkurier_quote_point` has one row per `(quote_id, quote_address_id)`, with `quote_address_id = 0`
 in the regular checkout, which has one shipping address. `polkurier_order_point` has one row per
-order. Both keep the carrier method code, the point id, a label for display and whether the point
-accepts cash on delivery (`point_cod`: 1 or 0, null when unknown).
+order. Both keep the carrier method code, the point id, a label for display (the point's name, when
+it has one, and its address; null when the point couldn't be checked with Polkurier) and whether
+the point accepts cash on delivery (`point_cod`: 1 or 0, null when unknown).
 `polkurier_order_shipping_choice` keeps the same data for the customer's choice.
 
 ## Shipments

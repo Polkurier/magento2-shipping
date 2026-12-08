@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Enum\Cache\CacheTagEnum;
 use Polkurier\Shipping\Exception\RecentFailureException;
+use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Cache\Type as PolkurierCache;
 use Polkurier\Shipping\Model\Carrier\AvailableCarrierFilter;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
@@ -53,6 +54,11 @@ class CarrierCatalogTest extends TestCase
      * Whether the SDK fails to write what it is given.
      */
     private bool $unwritable = false;
+
+    /**
+     * @var string[] the warnings logged
+     */
+    private array $logged = [];
 
     public function testAPointIsAskedForOnceAndKeptForADay(): void
     {
@@ -125,6 +131,7 @@ class CarrierCatalogTest extends TestCase
         }
         self::assertSame(['WAW195M'], $this->pointRequests);
         self::assertContains(PolkurierCache::FAILURE_LIFETIME, $this->cache->lifetimes);
+        self::assertSame(['Polkurier pickup point lookup failed'], $this->logged, 'Logged once, when asked.');
     }
 
     public function testAPointRefusedByPolkurierDoesntStopTheOthers(): void
@@ -202,7 +209,7 @@ class CarrierCatalogTest extends TestCase
         self::assertSame(2, $this->requests);
     }
 
-    public function testAFailureIsNotAskedAgainInTheSameRequest(): void
+    public function testAFailureIsLoggedOnceAndNotAskedAgainInTheSameRequest(): void
     {
         $this->failure = new ConnectionException('Timed out.');
         $catalog = $this->createCatalog();
@@ -216,6 +223,7 @@ class CarrierCatalogTest extends TestCase
             }
         }
         self::assertSame(1, $this->requests);
+        self::assertSame(['Polkurier carrier list unavailable'], $this->logged);
     }
 
     public function testAFailureIsRememberedForAWhileAcrossRequests(): void
@@ -237,6 +245,7 @@ class CarrierCatalogTest extends TestCase
         }
         self::assertSame(1, $this->requests, 'The next request is told without waiting for the API.');
         self::assertSame([PolkurierCache::FAILURE_LIFETIME], \array_values($this->cache->lifetimes));
+        self::assertSame(['Polkurier carrier list unavailable'], $this->logged, 'Not logged again.');
     }
 
     public function testCleaningForgetsTheFailure(): void
@@ -279,6 +288,7 @@ class CarrierCatalogTest extends TestCase
             'Read from the cache, still there.',
         );
         self::assertSame(2, $this->requests);
+        self::assertSame([], $this->logged, 'Left to whoever asked for the refresh.');
     }
 
     protected function setUp(): void
@@ -315,6 +325,10 @@ class CarrierCatalogTest extends TestCase
         $clientPool->method('getSerializer')->willReturn($serializer);
         $config = $this->createStub(ConfigProvider::class);
         $config->method('getLogin')->willReturn('12345');
+        $logger = $this->createStub(Logger::class);
+        $logger->method('warning')->willReturnCallback(function (string $message): void {
+            $this->logged[] = $message;
+        });
 
         return new CarrierCatalog(
             $clientPool,
@@ -323,6 +337,7 @@ class CarrierCatalogTest extends TestCase
             new AvailableCarrierFilter($config),
             new AccountCache($this->createStub(PolkurierCache::class), new Json(), $config),
             new Json(),
+            $logger,
         );
     }
 }

@@ -119,6 +119,9 @@ a `pickup-point-choice` region. If your theme or another module sets a different
 render that region in it too, or the picker won't show. The copy matches the original in
 Magento_Checkout 100.4.7 to 100.4.9 (Magento 2.4.7 to 2.4.9).
 
+Another checkout opens the map through its front-end contract (see
+[Service contracts](service-contracts.md#the-pickup-point-map)).
+
 The multi-address checkout's picker is in the bridge module, `polkurier/magento2-multishipping`:
 `Polkurier\Multishipping\Block\PickupPoint` with the template `pickup-point.phtml`
 (`Polkurier_Multishipping::pickup-point.phtml`), which a theme can override.

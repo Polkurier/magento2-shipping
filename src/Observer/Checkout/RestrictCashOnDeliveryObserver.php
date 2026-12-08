@@ -10,11 +10,11 @@ namespace Polkurier\Shipping\Observer\Checkout;
 use Magento\Framework\DataObject;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Api\Data\CartInterface;
 use Magento\Quote\Model\Quote;
-use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
+use Polkurier\Shipping\Api\PickupPointManagementInterface;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
@@ -34,8 +34,7 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
         private ConfigProvider $configProvider,
         private CarrierCatalog $carrierCatalog,
         private CarrierFeatureResolver $carrierFeatureResolver,
-        private QuotePointRepositoryInterface $quotePointRepository,
-        private Logger $logger,
+        private PickupPointManagementInterface $pickupPointManagement,
     ) {}
 
     public function execute(Observer $observer): void
@@ -56,8 +55,8 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
         if (!$quote instanceof Quote) {
             return;
         }
-        foreach ($this->getDeliveries($quote) as [$carrierCode, $quoteAddressId]) {
-            if (!$this->isCollectingCod($quote, $carrierCode, $quoteAddressId)) {
+        foreach ($this->getDeliveries($quote) as [$shippingMethod, $addressId]) {
+            if (!$this->isCollectingCod($quote, $shippingMethod, $addressId)) {
                 $result->setData('is_available', false);
 
                 return;
@@ -68,20 +67,21 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
     /**
      * The Polkurier deliveries of the cart: one, or one per address in multi-address checkout.
      *
-     * @return array<int, array{string, int}> carrier code and quote address id (0 in the regular checkout)
+     * @return array<int, array{string, int|null}> shipping method and the address in multi-address
+     *     checkout, else null
      */
     private function getDeliveries(Quote $quote): array
     {
         if (!$quote->getIsMultiShipping()) {
-            $code = Polkurier::extractMethodCode((string)$quote->getShippingAddress()->getShippingMethod());
+            $method = (string)$quote->getShippingAddress()->getShippingMethod();
 
-            return $code !== null ? [[$code, 0]] : [];
+            return Polkurier::extractMethodCode($method) !== null ? [[$method, null]] : [];
         }
         $deliveries = [];
         foreach ($quote->getAllShippingAddresses() as $address) {
-            $code = Polkurier::extractMethodCode((string)$address->getShippingMethod());
-            if ($code !== null) {
-                $deliveries[] = [$code, (int)$address->getId()];
+            $method = (string)$address->getShippingMethod();
+            if (Polkurier::extractMethodCode($method) !== null) {
+                $deliveries[] = [$method, (int)$address->getId()];
             }
         }
 
@@ -91,21 +91,19 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
     /**
      * Whether the delivery's carrier, and its pickup point if any, collect cash on delivery.
      */
-    private function isCollectingCod(Quote $quote, string $carrierCode, int $quoteAddressId): bool
+    private function isCollectingCod(Quote $quote, string $shippingMethod, ?int $addressId): bool
     {
         try {
-            $carrier = $this->carrierCatalog->getCarrier($carrierCode);
-        } catch (PolkurierException $e) {
-            $this->logger->warning('Polkurier carrier list unavailable for cash on delivery', ['exception' => $e]);
+            $carrier = $this->carrierCatalog->getCarrier((string)Polkurier::extractMethodCode($shippingMethod));
+            if ($carrier === null || !$this->carrierFeatureResolver->isCodAvailable($carrier)) {
+                return false;
+            }
+            $point = $this->pickupPointManagement->getSelectedPoint((int)$quote->getId(), $shippingMethod, $addressId);
 
+            return $point === null || !$this->pickupPointManagement->isCodRefused($point);
+        } catch (PolkurierException|LocalizedException) {
+            // Polkurier's failure is logged where it happened; a cart not saved yet has no point.
             return true;
         }
-        if ($carrier === null || !$this->carrierFeatureResolver->isCodAvailable($carrier)) {
-            return false;
-        }
-        $point = $this->quotePointRepository->getForQuote((int)$quote->getId(), $quoteAddressId);
-
-        // When it's not known whether the point takes cash, assume it does.
-        return $point === null || $point->getMethodCode() !== $carrierCode || $point->getPointCod() !== false;
     }
 }

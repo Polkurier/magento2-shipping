@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+ ~ Copyright (c) 2026 Polkurier.pl
+ ~ Licensed under the MIT License, see LICENSE.md
+-->
+<!-- The pickup point map's settings, for a page that opens the map with
+     Polkurier_Shipping/js/model/points-map: <update handle="polkurier_points_map"/> -->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="before.body.end">
+            <block name="polkurier.points.map" template="Polkurier_Shipping::points-map.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Polkurier\Shipping\ViewModel\PointsMap</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

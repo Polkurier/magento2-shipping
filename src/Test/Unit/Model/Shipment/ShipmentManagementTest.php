@@ -1727,7 +1727,6 @@ class ShipmentManagementTest extends SdkTestCase
                     $this->createMapper(),
                     new Validator(),
                     new ErrorMessageResolver(),
-                    $this->createStub(Logger::class),
                 ),
                 new AttemptRecorder(
                     $finder,

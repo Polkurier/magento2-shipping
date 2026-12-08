@@ -43,13 +43,21 @@ readonly class StatusWebhookHandler
     /**
      * @param string $body the request body, as posted
      *
-     * @return string RECEIVED, REFUSED when it isn't signed with the secret (or there is none), or
-     *     FAILED when the shipment couldn't be refreshed
+     * @return string RECEIVED, REFUSED when it isn't signed with the secret (or there is none) or is
+     *     too large to check, or FAILED when the shipment couldn't be refreshed
      */
     public function receive(string $body): string
     {
         $secret = $this->configProvider->getWebhookSecret();
-        if ($secret === '' || !$this->polkurierClient->getOrderReader()->isAuthentic($body, $secret)) {
+        if ($secret === '') {
+            return self::REFUSED;
+        }
+        try {
+            if (!$this->polkurierClient->getOrderReader()->isAuthentic($body, $secret)) {
+                return self::REFUSED;
+            }
+        } catch (InvalidArgumentException) {
+            // More fields, or deeper ones, than an event has: anyone's, since it can't be checked.
             return self::REFUSED;
         }
         try {

@@ -20,8 +20,6 @@ use Magento\Shipping\Model\Rate\ResultFactory;
 use Magento\Store\Model\ScopeInterface;
 use Polkurier\Shipping\Api\Data\CarrierConfigInterface;
 use Polkurier\Shipping\Enum\Config\CartValueEnum;
-use Polkurier\Shipping\Exception\RecentFailureException;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\Pricing\PriceCalculatorInterface;
 use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -55,7 +53,6 @@ readonly class RateCollector
         private CarrierFeatureResolver $carrierFeatureResolver,
         private PriceCalculatorInterface $priceCalculator,
         private WeightUnitConverter $weightUnitConverter,
-        private Logger $logger,
         private MapTokenProvider $mapTokenProvider,
         private State $appState,
         private ConfigProvider $configProvider,
@@ -162,14 +159,7 @@ readonly class RateCollector
         }
         try {
             return $this->mapTokenProvider->getToken() !== '';
-        } catch (RecentFailureException) {
-            return false;
-        } catch (PolkurierException $e) {
-            $this->logger->warning(
-                'Polkurier points map unavailable: pickup point methods left out of the rates',
-                ['exception' => $e],
-            );
-
+        } catch (PolkurierException) {
             return false;
         }
     }
@@ -182,9 +172,7 @@ readonly class RateCollector
     {
         try {
             return $this->carrierCatalog->getCarriers();
-        } catch (PolkurierException $e) {
-            $this->logger->warning('Polkurier carrier list unavailable for rates', ['exception' => $e]);
-
+        } catch (PolkurierException) {
             return null;
         }
     }

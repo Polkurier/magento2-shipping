@@ -16,7 +16,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Api\Data\CarrierConfigInterface;
 use Polkurier\Shipping\Api\QuotePointRepositoryInterface;
-use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
@@ -28,11 +27,19 @@ use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData\PointsMap;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
+use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(MapConfigProvider::class)]
 #[AllowMockObjectsWithoutExpectations]
 class MapConfigProviderTest extends TestCase
 {
+    private bool $carrierOutage = false;
+
+    /**
+     * How many times the carrier list was asked for.
+     */
+    private int $carrierReads = 0;
+
     public function testAMethodNeedingAPointIsOfferedWithTheMapsToken(): void
     {
         $config = $this->createProvider('map-token')->getConfig()['pickupPoints'];
@@ -70,12 +77,32 @@ class MapConfigProviderTest extends TestCase
 
         self::assertSame(
             ['method' => 'INPOST_PACZKOMAT', 'id' => 'WAW195M', 'label' => 'Krótka 5, Warszawa', 'cod' => false],
-            $this->createProvider('map-token')->getMapConfig($point)['selected'],
+            $this->createProvider('map-token', $point)->getConfig()['pickupPoints']['selected'],
         );
-        self::assertNull($this->createProvider('map-token')->getMapConfig(null)['selected']);
+        self::assertNull($this->createProvider('map-token')->getConfig()['pickupPoints']['selected']);
     }
 
-    private function createProvider(string $token): MapConfigProvider
+    public function testTheMapsOwnSettingsSayNothingAboutPoints(): void
+    {
+        $settings = $this->createProvider('map-token')->getMapSettings();
+
+        self::assertSame(['INPOST_PACZKOMAT' => ['providers' => ['inpost']]], (array)$settings['methods']);
+        self::assertSame(['map-token', 'polkurier'], [$settings['token'], $settings['carrierCode']]);
+        self::assertArrayNotHasKey('selected', $settings);
+    }
+
+    public function testWhenPolkurierCantBeAskedCheckoutHasNoMapAndItsAskedOnce(): void
+    {
+        $this->carrierOutage = true;
+
+        $config = $this->createProvider('map-token')->getConfig()['pickupPoints'];
+
+        self::assertSame([], (array)$config['methods']);
+        self::assertSame('', $config['token']);
+        self::assertSame(1, $this->carrierReads);
+    }
+
+    private function createProvider(string $token, ?QuotePoint $selected = null): MapConfigProvider
     {
         $config = $this->createStub(ConfigProvider::class);
         $config->method('isActive')->willReturn(true);
@@ -84,10 +111,16 @@ class MapConfigProviderTest extends TestCase
         $carrierConfigs->method('getActive')
             ->willReturn(['INPOST_PACZKOMAT' => $this->createStub(CarrierConfigInterface::class)]);
         $catalog = $this->createStub(CarrierCatalog::class);
-        $catalog->method('getCarrier')
-            ->willReturn(new Carrier('INPOST_PACZKOMAT', 'Paczkomat', false, new AdditionalData(
+        $catalog->method('getCarrier')->willReturnCallback(function (): Carrier {
+            $this->carrierReads++;
+            if ($this->carrierOutage) {
+                throw new ConnectionException('Timed out');
+            }
+
+            return new Carrier('INPOST_PACZKOMAT', 'Paczkomat', false, new AdditionalData(
                 pointsMap: new PointsMap(['inpost'], recipientPoint: PointRequirementEnum::Required),
-            )));
+            ));
+        });
         $tokens = $this->createStub(MapTokenProvider::class);
         $tokens->method('getTokenWithExpiry')
             ->willReturn(['token' => $token, 'expires' => $token !== '' ? 1790014400 : 0]);
@@ -97,6 +130,10 @@ class MapConfigProviderTest extends TestCase
         $store->method('getId')->willReturn(1);
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
+        $session = $this->createStub(Session::class);
+        $session->method('getQuoteId')->willReturn(5);
+        $points = $this->createStub(QuotePointRepositoryInterface::class);
+        $points->method('getForQuote')->willReturn($selected);
 
         return new MapConfigProvider(
             $config,
@@ -104,11 +141,10 @@ class MapConfigProviderTest extends TestCase
             $catalog,
             new CarrierFeatureResolver(),
             $tokens,
-            $this->createStub(QuotePointRepositoryInterface::class),
-            $this->createStub(Session::class),
+            $points,
+            $session,
             $storeManager,
             $url,
-            $this->createStub(Logger::class),
         );
     }
 }

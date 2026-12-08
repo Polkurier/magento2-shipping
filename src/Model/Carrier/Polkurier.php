@@ -36,6 +36,12 @@ use Polkurier\Shipping\Model\Shipment\ShipmentFinder;
  */
 class Polkurier extends AbstractCarrier implements CarrierInterface
 {
+    /**
+     * Magento's code of this carrier, the part of its shipping methods before the account
+     * carrier's code ("polkurier_DPD").
+     *
+     * @api
+     */
     public const string CODE = 'polkurier';
 
     /**

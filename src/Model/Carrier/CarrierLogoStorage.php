@@ -14,14 +14,16 @@ use Magento\Framework\UrlInterface;
 use Magento\MediaStorage\Model\File\UploaderFactory;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
+use Polkurier\Shipping\Api\CarrierLogoProviderInterface;
 use Polkurier\Shipping\Api\Data\CarrierConfigInterface;
 use Polkurier\Shipping\Logger\Logger;
+use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 
 /**
  * Carrier logos: uploaded by the merchant, kept in the media directory and shown next to the
  * methods in checkout.
  */
-readonly class CarrierLogoStorage
+readonly class CarrierLogoStorage implements CarrierLogoProviderInterface
 {
     public const string DIRECTORY = 'shipping/carrier_logos';
 
@@ -35,7 +37,16 @@ readonly class CarrierLogoStorage
         private Filesystem $filesystem,
         private StoreManagerInterface $storeManager,
         private Logger $logger,
+        private CarrierConfigProvider $carrierConfigProvider,
     ) {}
+
+    public function getLogoUrl(string $shippingMethod, ?int $storeId = null): ?string
+    {
+        $carrierCode = Polkurier::extractMethodCode($shippingMethod);
+        $config = $carrierCode !== null ? $this->carrierConfigProvider->get($carrierCode) : null;
+
+        return $config !== null ? $this->getUrlFor($config, $storeId) : null;
+    }
 
     /**
      * @return array{file: string, name: string, url: string, size: int, type: string}

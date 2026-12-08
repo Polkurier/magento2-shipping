@@ -30,6 +30,9 @@
         "psr/log": "^2||^3",
         "symfony/cache": "^6.4||^7.0"
     },
+    "conflict": {
+        "polkurier/magento2-multishipping": "<1.1"
+    },
     "suggest": {
         "magento/module-cron": "Runs the synchronization and the shipment status updates on schedule",
         "magento/module-csp": "Allows the pickup point map under a Content Security Policy",

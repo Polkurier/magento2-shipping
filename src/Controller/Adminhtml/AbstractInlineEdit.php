@@ -47,7 +47,7 @@ abstract class AbstractInlineEdit extends AbstractAction implements HttpPostActi
                 } elseif ($entity->getSyncState() === SyncableInterface::STATE_UNCONFIRMED) {
                     $messages[] = (string)__(
                         '#%1: Saved in Magento. It goes to Polkurier once you confirm it: '
-                        . 'open it and save it with the code or your security PIN.',
+                        . 'open it and save it with the code.',
                         $id,
                     );
                 }

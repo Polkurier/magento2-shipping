@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\BankAccountInterface;
 use Polkurier\Shipping\Model\Admin\Formatter;
+use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\Payout\MoneyBoxOrderFinder;
 use Polkurier\Shipping\Model\Payout\PayoutManager;
@@ -86,6 +87,11 @@ class DataProviderTest extends TestCase
         $authorization = $this->createStub(AuthorizationInterface::class);
         $authorization->method('isAllowed')->willReturn($canChangeBankAccounts);
 
+        $verification = $this->createStub(VerificationStates::class);
+        $verification->method('buildLabel')->willReturnCallback(
+            static fn(BankAccountInterface $account): string => $account->getName() . ' — ' . $account->getNumber(),
+        );
+
         return new DataProvider(
             'polkurier_payout_form_data_source',
             'id',
@@ -99,6 +105,7 @@ class DataProviderTest extends TestCase
             $this->createStub(MoneyBoxOrderFinder::class),
             $this->createStub(Formatter::class),
             $authorization,
+            $verification,
         );
     }
 }

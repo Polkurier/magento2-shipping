@@ -21,12 +21,14 @@ use Polkurier\Shipping\Model\BankAccount\BankAccountHandler;
 use Polkurier\Shipping\Model\BankAccount\Publisher;
 use Polkurier\Shipping\Model\BankAccountFactory;
 use Polkurier\Shipping\Model\ResourceModel\BankAccount as BankAccountResource;
+use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Model\Sync\EntityHandlerInterface;
 use Polkurier\Shipping\Model\Sync\SettingsSynchronizer;
 use Polkurier\Shipping\Model\Sync\SyncLock;
 use Polkurier\Shipping\Model\Sync\SyncResultFactory;
 use Polkurier\Shipping\Test\Unit\Support\FixedDateTime;
 use Polkurier\Shipping\Test\Unit\Support\NewingObjectManager;
+use Polkurier\Webservice\Enum\Http\ApiErrorCodeEnum;
 
 #[CoversClass(BankAccountHandler::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -57,12 +59,16 @@ class BankAccountHandlerTest extends TestCase
     public function testAConfirmedAccountIsSentWithTheConfirmationButNeverKeepsIt(): void
     {
         $publisher = $this->createMock(Publisher::class);
-        $publisher->expects(self::once())->method('save')->with(self::anything(), null, null, '2342');
+        $publisher->expects(self::once())->method('save')->with(self::anything(), 'token-1', '123456', '2342', true);
         $account = $this->createAccount();
 
         $result = $this->createHandler($publisher)->save($account, [
             'name' => 'Firmowe',
+            BankAccountHandler::FIELD_TWO_FACTOR_TOKEN => 'token-1',
+            BankAccountHandler::FIELD_TWO_FACTOR_CODE => '123456',
             BankAccountHandler::FIELD_CONFIRMATION_PIN => ' 2342 ',
+            BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_ACCEPTED => '1',
+            BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_SHOWN => '3',
         ]);
 
         self::assertSame(1, $result->pushed);
@@ -70,6 +76,40 @@ class BankAccountHandlerTest extends TestCase
             self::assertNull($account->getData($field), $field . ' is used once, never stored.');
             self::assertArrayNotHasKey($field, $this->saves[0]);
         }
+        self::assertSame(3, $account->getOwnershipStatementVersion(), 'The declaration accepted is recorded.');
+    }
+
+    public function testThePinAloneIsNoConfirmation(): void
+    {
+        $publisher = $this->createMock(Publisher::class);
+        $publisher->expects(self::never())->method('save');
+
+        $result = $this->createHandler($publisher)->save($this->createAccount(), [
+            BankAccountHandler::FIELD_CONFIRMATION_PIN => '2342',
+        ]);
+
+        self::assertSame(1, $result->unconfirmed, 'The PIN only unlocks the edit; the code confirms it.');
+    }
+
+    public function testOnlyATickOfADeclarationShownCounts(): void
+    {
+        $publisher = $this->createMock(Publisher::class);
+        $publisher->expects(self::exactly(2))->method('save')
+            ->with(self::anything(), 'token-1', '123456', null, false);
+        $account = $this->createAccount();
+        $confirmation = [
+            BankAccountHandler::FIELD_TWO_FACTOR_TOKEN => 'token-1',
+            BankAccountHandler::FIELD_TWO_FACTOR_CODE => '123456',
+        ];
+        $handler = $this->createHandler($publisher);
+
+        $handler->save($account, $confirmation + [BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_ACCEPTED => '1']);
+        $handler->save($account, $confirmation + [
+            BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_ACCEPTED => '0',
+            BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_SHOWN => '1',
+        ]);
+
+        self::assertNull($account->getOwnershipStatementVersion());
     }
 
     public function testATwoFactorTokenWithoutItsCodeIsNoConfirmation(): void
@@ -93,6 +133,8 @@ class BankAccountHandlerTest extends TestCase
 
         $this->createHandler($publisher)->save($account, [
             'name' => 'Firmowe',
+            BankAccountHandler::FIELD_TWO_FACTOR_TOKEN => 'token-1',
+            BankAccountHandler::FIELD_TWO_FACTOR_CODE => '123456',
             BankAccountHandler::FIELD_CONFIRMATION_PIN => '0000',
         ]);
 
@@ -101,7 +143,7 @@ class BankAccountHandlerTest extends TestCase
         self::assertCount(2, $this->saves, 'Saved before sending, and again with the reason.');
     }
 
-    public function testARefusedDeleteSaysHowToDeleteItWithThePin(): void
+    public function testADeleteRefusedOverThePinSaysHowToDeleteItWithThePin(): void
     {
         $publisher = $this->createStub(Publisher::class);
         $publisher->method('delete')
@@ -111,7 +153,24 @@ class BankAccountHandlerTest extends TestCase
             'Polkurier did not delete bank account Main: Polkurier refused: PIN required '
             . 'If your account locks bank accounts with a PIN',
         );
-        $this->createHandler($publisher)->delete($this->createAccount());
+        $this->createHandler($publisher, ApiErrorCodeEnum::Forbidden)->delete($this->createAccount());
+    }
+
+    public function testADeleteRefusedForAnotherReasonSaysOnlyWhy(): void
+    {
+        $publisher = $this->createStub(Publisher::class);
+        $publisher->method('delete')
+            ->willThrowException(new LocalizedException(__('Polkurier keeps this bank account.')));
+
+        try {
+            $this->createHandler($publisher, ApiErrorCodeEnum::BankAccountInUse)->delete($this->createAccount());
+            self::fail('Expected the refusal to be reported.');
+        } catch (LocalizedException $e) {
+            self::assertSame(
+                'Polkurier did not delete bank account Main: Polkurier keeps this bank account.',
+                $e->getMessage(),
+            );
+        }
     }
 
     public function testTheDeleteIsConfirmedWithThePinGiven(): void
@@ -132,8 +191,11 @@ class BankAccountHandlerTest extends TestCase
         $handler->delete($this->createAccount());
     }
 
-    private function createHandler(Publisher $publisher): BankAccountHandler
+    private function createHandler(Publisher $publisher, ?ApiErrorCodeEnum $refusal = null): BankAccountHandler
     {
+        $errors = $this->createStub(ErrorMessageResolver::class);
+        $errors->method('findErrorCode')->willReturn($refusal);
+
         $locks = $this->createStub(LockManagerInterface::class);
         $locks->method('lock')->willReturn(true);
 
@@ -154,6 +216,7 @@ class BankAccountHandlerTest extends TestCase
             new SyncLock($locks),
             $this->createStub(BankAccountResource::class),
             NewingObjectManager::createFactory(SyncResultFactory::class),
+            $errors,
         );
     }
 

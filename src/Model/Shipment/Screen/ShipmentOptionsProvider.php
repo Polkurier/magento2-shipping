@@ -12,6 +12,7 @@ use Polkurier\Shipping\Api\AddressRepositoryInterface;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\AddressInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
+use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\DefaultSenderPointManager;
@@ -40,6 +41,7 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
         private readonly ErrorMessageResolver $errorMessageResolver,
         private readonly SenderMapper $senderMapper,
         private readonly DefaultSenderPointManager $defaultSenderPointManager,
+        private readonly VerificationStates $verificationStates,
     ) {}
 
     /**
@@ -178,7 +180,7 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
         foreach ($this->bankAccountRepository->getAvailable() as $account) {
             $options[] = [
                 'value' => (string)$account->getId(),
-                'label' => $account->getName() . ' — ' . $account->getNumber(),
+                'label' => $this->verificationStates->buildLabel($account),
             ];
         }
 

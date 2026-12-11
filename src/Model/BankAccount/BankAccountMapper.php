@@ -25,14 +25,16 @@ readonly class BankAccountMapper
     ) {}
 
     /**
-     * Polkurier takes a bank account only with one confirmation: the PIN when bank account edits
-     * are PIN-locked, otherwise a confirmed two-factor token and its code.
+     * The save, with its confirmation: the two-factor token and code, and the PIN beside them when
+     * bank account edits are PIN-locked. The declaration that the owner holds the account goes
+     * only when accepted.
      */
     public function mapToSaveMessage(
         BankAccountInterface $account,
         ?string $twoFactorToken = null,
         ?string $twoFactorCode = null,
         ?string $pin = null,
+        bool $ownershipStatementAccepted = false,
     ): SaveBankAccountMessage {
         return $this->saveBankAccountMessageBuilderFactory->create()
             ->setBankAccount(
@@ -43,9 +45,10 @@ readonly class BankAccountMapper
                     ->setDefault($account->isDefault())
                     ->build(),
             )
-            ->setTwoFactorToken($pin ? null : ($twoFactorToken ?: null))
-            ->setTwoFactorCode($pin ? null : ($twoFactorCode ?: null))
+            ->setTwoFactorToken($twoFactorToken ?: null)
+            ->setTwoFactorCode($twoFactorCode ?: null)
             ->setAccessPin($pin ?: null)
+            ->setOwnershipStatementAccepted($ownershipStatementAccepted ?: null)
             ->build();
     }
 
@@ -88,16 +91,33 @@ readonly class BankAccountMapper
     }
 
     /**
-     * Whether two numbers are the same account, written with or without spaces and the country code.
+     * A bank account number with its middle hidden, e.g. "61 1090 … 2874": enough to tell the
+     * accounts apart in a message.
+     */
+    public static function maskNumber(string $number): string
+    {
+        $digits = self::extractDigits($number);
+        if (\strlen($digits) < 10) {
+            return '…' . \substr($digits, -4);
+        }
+
+        return \substr($digits, 0, 2) . ' ' . \substr($digits, 2, 4) . ' … ' . \substr($digits, -4);
+    }
+
+    /**
+     * Whether two numbers are the same account, written with or without spaces, dashes and the
+     * country code.
      */
     public static function isSameNumber(string $one, string $other): bool
     {
-        $digits = static fn(string $number): string => (string)\preg_replace(
-            '/^PL/i',
-            '',
-            self::normalizeNumber($number),
-        );
+        return self::extractDigits($one) !== '' && self::extractDigits($one) === self::extractDigits($other);
+    }
 
-        return $digits($one) !== '' && $digits($one) === $digits($other);
+    /**
+     * A Polish bank account number as its digits alone: no country code, spaces or dashes.
+     */
+    public static function extractDigits(string $number): string
+    {
+        return (string)\preg_replace('/^PL|[^0-9]/i', '', \trim($number));
     }
 }

@@ -18,7 +18,7 @@ readonly class CodReturnType extends AbstractOptions
     {
         return [
             CodReturnTypeEnum::BankAccount->value => (string)__('Bank account'),
-            CodReturnTypeEnum::MoneyBox->value => (string)__('Polkurier money box'),
+            CodReturnTypeEnum::MoneyBox->value => (string)__('Cash on delivery balance (money box)'),
             CodReturnTypeEnum::PostOffice->value => (string)__('Postal order'),
         ];
     }

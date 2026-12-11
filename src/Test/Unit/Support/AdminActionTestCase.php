@@ -14,7 +14,9 @@ use Magento\Framework\App\Request\Http;
 use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
+use Magento\Framework\Message\AbstractMessage;
 use Magento\Framework\Message\ManagerInterface;
+use Magento\Framework\Message\MessageInterface;
 use Magento\Framework\TestFramework\Unit\Helper\ObjectManager;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Model\Admin\FlashMessageCollectorFactory;
@@ -76,6 +78,16 @@ abstract class AdminActionTestCase extends TestCase
                     return $messages;
                 });
         }
+
+        // A complex message keeps its text in its data.
+        $messages->method('addMessage')
+            ->willReturnCallback(function (MessageInterface $message) use ($messages): ManagerInterface {
+                $text = $message->getText() ?:
+                    ($message instanceof AbstractMessage ? $message->getData()['text'] ?? null : null);
+                $this->messages[$message->getType()][] = (string)$text;
+
+                return $messages;
+            });
 
         $redirect = $this->createStub(Redirect::class);
         $redirect->method('setPath')

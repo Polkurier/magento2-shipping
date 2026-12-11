@@ -59,6 +59,14 @@ readonly class AccountCache
     }
 
     /**
+     * Drops what {@see remember()} keeps under $name, so that the next call asks again.
+     */
+    public function forget(string $name): void
+    {
+        $this->polkurierCache->remove($this->buildKey($name));
+    }
+
+    /**
      * The cache key of an entry for the current account.
      *
      * @param string $name what is kept, e.g. "carriers"

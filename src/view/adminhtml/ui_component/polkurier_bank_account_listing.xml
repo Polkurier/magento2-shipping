@@ -129,6 +129,12 @@
                 </editor>
             </settings>
         </column>
+        <column name="verified" class="Polkurier\Shipping\Ui\Component\Listing\BankAccount\VerifiedColumn">
+            <settings>
+                <label translate="true">Verified</label>
+                <sortable>false</sortable>
+            </settings>
+        </column>
         <column name="sync_state" component="Magento_Ui/js/grid/columns/select">
             <settings>
                 <label translate="true">Synchronization</label>

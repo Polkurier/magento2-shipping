@@ -47,7 +47,7 @@ abstract class AbstractSave extends AbstractAction implements HttpPostActionInte
                 ));
             } elseif ($result->unconfirmed > 0) {
                 $this->messageManager->addNoticeMessage((string)__(
-                    'Saved in Magento. It goes to Polkurier once you confirm it with the code or your security PIN.',
+                    'Saved in Magento. It goes to Polkurier once you confirm it with the code.',
                 ));
             } else {
                 $this->messageManager->addSuccessMessage((string)__('Saved.'));

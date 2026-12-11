@@ -22,6 +22,7 @@ use Polkurier\Shipping\Controller\Adminhtml\Bankaccount\Save as BankAccountSave;
 use Polkurier\Shipping\Controller\Adminhtml\Packtemplate\Save as PackTemplateSave;
 use Polkurier\Shipping\Controller\Adminhtml\ReadsPostDataTrait;
 use Polkurier\Shipping\Model\Admin\FlashMessageCollectorFactory;
+use Polkurier\Shipping\Model\Admin\UnverifiedBankAccountMessageFactory;
 use Polkurier\Shipping\Model\Shipment\Draft\DraftHydrator;
 use Polkurier\Shipping\Model\Shipment\OrderLoader;
 use Polkurier\Shipping\Model\Shipment\Placement\CreateOrderMessageMapper;
@@ -50,6 +51,7 @@ class Save extends Action implements HttpPostActionInterface
         private readonly FlashMessageCollectorFactory $flashMessageCollectorFactory,
         private readonly OrderLoader $orderLoader,
         private readonly CreateOrderMessageMapper $createOrderMessageMapper,
+        private readonly UnverifiedBankAccountMessageFactory $unverifiedBankAccountMessageFactory,
     ) {
         parent::__construct($context);
     }
@@ -73,7 +75,7 @@ class Save extends Action implements HttpPostActionInterface
         try {
             $shipment = $this->shipmentManagement->create($orderId, $this->keepOnlyAllowed($draft, $allowed));
         } catch (LocalizedException $e) {
-            return $this->refuse($orderId, $draft, $e->getMessage());
+            return $this->refuse($orderId, $draft, $e);
         }
 
         if ($shipment->getState() === ShipmentInterface::STATE_UNKNOWN) {
@@ -126,10 +128,20 @@ class Save extends Action implements HttpPostActionInterface
 
     /**
      * Back to the shipment form, which opens with the refused draft.
+     *
+     * @param LocalizedException|string $reason a refusal described for the merchant; one over
+     *        unverified bank accounts is shown with links to the accounts
      */
-    private function refuse(int $orderId, ShipmentDraftInterface $draft, string $reason): Redirect
+    private function refuse(int $orderId, ShipmentDraftInterface $draft, LocalizedException|string $reason): Redirect
     {
-        $this->messageManager->addErrorMessage($reason);
+        $message = $reason instanceof LocalizedException
+            ? $this->unverifiedBankAccountMessageFactory->createMessage($reason)
+            : null;
+        if ($message !== null) {
+            $this->messageManager->addMessage($message);
+        } else {
+            $this->messageManager->addErrorMessage(\is_string($reason) ? $reason : $reason->getMessage());
+        }
         // Typed as a stored draft, as the screen reads one: a posted "0" is not a ticked box.
         $this->rejectedDraftStorage->keep(['order_id' => $orderId] + $this->draftHydrator->convertToArray($draft));
 

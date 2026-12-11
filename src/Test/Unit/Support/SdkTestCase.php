@@ -13,6 +13,7 @@ use Polkurier\Shipping\Model\Sdk\AccountConfigProvider;
 use Polkurier\Shipping\Model\Sdk\AccountConfigProviderFactory;
 use Polkurier\Shipping\Model\Sdk\PolkurierClient;
 use Polkurier\Shipping\Model\Sdk\SerializerConfigProvider;
+use Polkurier\Webservice\Api\Http\ApiMethodInterface;
 use Polkurier\Webservice\PolkurierWebservice;
 use Polkurier\Webservice\PolkurierWebserviceFactory;
 use Polkurier\Webservice\Serializer\SerializerConfig;
@@ -25,7 +26,15 @@ use Polkurier\Webservice\Validator\DefaultValidatorRegistryFactory;
  */
 abstract class SdkTestCase extends TestCase
 {
-    protected function createClientPool(RecordingClient $http): PolkurierClient
+    /**
+     * @param Logger|null $logger what the SDK logs to; by default nothing is kept
+     * @param ApiMethodInterface[] $methodsToLog
+     */
+    protected function createClientPool(
+        RecordingClient $http,
+        ?Logger $logger = null,
+        array $methodsToLog = [],
+    ): PolkurierClient
     {
         $webserviceFactory = $this->createStub(PolkurierWebserviceFactory::class);
         $webserviceFactory->method('create')->willReturnCallback(
@@ -35,7 +44,7 @@ abstract class SdkTestCase extends TestCase
         );
 
         $configProvider = $this->createStub(AccountConfigProvider::class);
-        $configProvider->method('getConfig')->willReturn(SdkConfig::create());
+        $configProvider->method('getConfig')->willReturn(SdkConfig::create($methodsToLog));
         $configProviderFactory = $this->createStub(AccountConfigProviderFactory::class);
         $configProviderFactory->method('create')->willReturn($configProvider);
 
@@ -47,7 +56,7 @@ abstract class SdkTestCase extends TestCase
             $configProviderFactory,
             $serializerConfigs,
             DefaultValidatorRegistryFactory::create(),
-            $this->createStub(Logger::class),
+            $logger ?? $this->createStub(Logger::class),
         );
     }
 

@@ -163,4 +163,18 @@
             <argument name="formName" xsi:type="string">polkurier_carrier_form</argument>
         </arguments>
     </virtualType>
+
+    <!-- A refusal over an unverified bank account, with links to the accounts -->
+    <type name="Magento\Framework\View\Element\Message\MessageConfigurationsPool">
+        <arguments>
+            <argument name="configurationsMap" xsi:type="array">
+                <item name="polkurierUnverifiedBankAccount" xsi:type="array">
+                    <item name="renderer" xsi:type="const">Magento\Framework\View\Element\Message\Renderer\BlockRenderer::CODE</item>
+                    <item name="data" xsi:type="array">
+                        <item name="template" xsi:type="string">Polkurier_Shipping::messages/unverified-bank-account.phtml</item>
+                    </item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
 </config>

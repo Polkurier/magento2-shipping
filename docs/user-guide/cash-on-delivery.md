@@ -63,9 +63,10 @@ out, account, number of shipments and status.
    **Another account number** and type it in. Typing one in needs the **Bank accounts**
    permission (see [Permissions](permissions.md)).
 3. **Fee paid**: how the payout fee is paid, for example from the money box or on your invoice.
-4. Click **Request the payout**. Polkurier sends you a confirmation code by text message. Enter it
-   in the **Confirm the payout** window, with your security PIN if your account uses one, and
-   click **Confirm and save**.
+4. Click **Request the payout**. The **Confirm the payout** window asks for a confirmation code,
+   sent or taken from your authenticator app as for a bank account (see
+   [Confirming a bank account](synced-data.md#confirming-a-bank-account)). Enter it with your
+   security PIN if your account uses one, and click **Confirm and save**.
 
 The top of the form shows the fee, how many free payouts you have left and how much there is to
 pay out. The fee is worked out again as you change the form.

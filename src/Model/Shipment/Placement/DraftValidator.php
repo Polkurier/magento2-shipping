@@ -15,7 +15,6 @@ use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Model\Sdk\Validator;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
 use Polkurier\Webservice\Enum\Order\ShipmentTypeEnum;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 use Polkurier\Webservice\Exception\ValidationException;
 
 /**
@@ -59,7 +58,7 @@ readonly class DraftValidator
     {
         try {
             $carrier = $this->carrierCatalog->getCarrier($carrierCode);
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return;
         }
         if ($carrier === null) {
@@ -89,7 +88,7 @@ readonly class DraftValidator
     {
         try {
             $carrier = $this->carrierCatalog->getCarrier($draft->getCarrierCode());
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return;
         }
         if ($carrier === null) {

@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Cron;
 
-use Polkurier\Shipping\Exception\SynchronizationFailedException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\Sync\SettingsSynchronizer;
@@ -32,11 +31,14 @@ readonly class SynchronizeTask
         }
         // Logged rather than thrown: the next run tries again.
         try {
-            foreach ($this->settingsSynchronizer->synchronize() as $line) {
+            $report = $this->settingsSynchronizer->synchronize();
+            if ($report->isFailed()) {
+                // Each entity's failure is logged already.
+                return;
+            }
+            foreach ($report->getLines() as $line) {
                 $this->logger->info('Polkurier synchronization: ' . $line);
             }
-        } catch (SynchronizationFailedException) {
-            // Each entity's failure is logged already.
         } catch (\Throwable $e) {
             $this->logger->warning('Polkurier synchronization failed', ['exception' => $e]);
         }

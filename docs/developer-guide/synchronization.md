@@ -66,9 +66,11 @@ by it links an entry sent before whose link failed to save, so it isn't sent twi
 doesn't report when its entries changed, so a remote change is dated to the sync that first sees it.
 
 A failed push leaves the row in the error state, with the reason in `sync_error`; the next run tries
-again. A failure of one entry or one kind doesn't stop the others; it's logged. Only when every kind
-asked for fails does the run throw
-[`Exception\SynchronizationFailedException`](../../src/Exception/SynchronizationFailedException.php).
+again. A failure of one entry or one kind doesn't stop the others; it's logged.
+[`Model\Sync\SettingsSynchronizer::synchronize()`](../../src/Model/Sync/SettingsSynchronizer.php)
+returns a [`Model\Sync\SyncReport`](../../src/Model/Sync/SyncReport.php) with a line per kind;
+`isFailed()` tells when every kind asked for failed, and the admin's sync actions then show an
+error.
 
 ## When it runs
 

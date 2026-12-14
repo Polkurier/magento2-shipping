@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Test\Unit\ViewModel\Adminhtml;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Model\Order;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -18,7 +19,6 @@ use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\PointDescriptionBuilder;
 use Polkurier\Shipping\ViewModel\Adminhtml\OrderPickupPoint;
 use Polkurier\Webservice\Dto\Response\Carrier;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(OrderPickupPoint::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -76,7 +76,7 @@ class OrderPickupPointTest extends TestCase
         $store = $this->createStub(OrderPointRepositoryInterface::class);
         $store->method('getForOrder')->willReturn($point);
         $catalog = $this->createStub(CarrierCatalog::class);
-        $catalog->method('getCarrier')->willThrowException(new ConnectionException('Timed out.'));
+        $catalog->method('getCarrier')->willThrowException(new LocalizedException(__('Timed out.')));
 
         self::assertSame(
             $point,

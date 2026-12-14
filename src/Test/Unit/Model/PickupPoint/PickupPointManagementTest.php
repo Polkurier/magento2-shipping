@@ -26,7 +26,6 @@ use Polkurier\Shipping\Model\PickupPoint\PointDescriptionBuilder;
 use Polkurier\Shipping\Model\PickupPoint\PointFinder;
 use Polkurier\Shipping\Model\QuotePoint;
 use Polkurier\Shipping\Model\QuotePointFactory;
-use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData\Cod;
@@ -34,7 +33,6 @@ use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData\PointsMap;
 use Polkurier\Webservice\Dto\Response\CourierPoint;
 use Polkurier\Webservice\Enum\Courier\PointFunctionEnum;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(PickupPointManagement::class)]
 #[CoversClass(PointFinder::class)]
@@ -276,7 +274,7 @@ class PickupPointManagementTest extends TestCase
         $catalog = $this->createStub(CarrierCatalog::class);
         $catalog->method('getCarrier')->willReturnCallback(function (string $code): ?Carrier {
             if ($this->carrierOutage) {
-                throw new ConnectionException('Timed out');
+                throw new LocalizedException(__('Timed out'));
             }
             if ($code === 'UNKNOWN') {
                 return null;
@@ -289,7 +287,7 @@ class PickupPointManagementTest extends TestCase
         });
         $catalog->method('findPoint')->willReturnCallback(function () use ($point): ?CourierPoint {
             if ($this->pointOutage) {
-                throw new ConnectionException('Timed out');
+                throw new LocalizedException(__('Timed out'));
             }
             if ($point === false) {
                 return null;
@@ -312,8 +310,6 @@ class PickupPointManagementTest extends TestCase
             $addresses[] = $address;
         }
         $cart->method('getAllShippingAddresses')->willReturn($addresses);
-        $errors = $this->createStub(ErrorMessageResolver::class);
-        $errors->method('createPhrase')->willReturn(__('Polkurier didn\'t answer.'));
         $carts = $this->createStub(CartRepositoryInterface::class);
         $carts->method('get')->willReturn($cart);
 
@@ -325,7 +321,6 @@ class PickupPointManagementTest extends TestCase
             $features,
             new PointFinder($catalog, $features),
             $config,
-            $errors,
         );
     }
 }

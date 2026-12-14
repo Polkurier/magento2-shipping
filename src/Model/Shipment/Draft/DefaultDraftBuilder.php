@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\Shipment\Draft;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Model\Order;
 use Polkurier\Shipping\Api\AddressRepositoryInterface;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
@@ -30,7 +31,6 @@ use Polkurier\Shipping\Model\Shipment\Valuation\OrderAmountCalculator;
 use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Enum\Order\AdditionalServiceEnum;
 use Polkurier\Webservice\Enum\Order\ShipmentTypeEnum;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * Prepares the draft a merchant starts from: what the customer ordered, where to, and the defaults
@@ -194,7 +194,7 @@ readonly class DefaultDraftBuilder
     {
         try {
             return $this->carrierCatalog->getCarrier($code);
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return null;
         }
     }

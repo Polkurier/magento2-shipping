@@ -9,7 +9,6 @@ namespace Polkurier\Shipping\Model\Sdk;
 
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Phrase;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Model\BankAccount\BankAccountMapper;
 use Polkurier\Webservice\Entity\Order;
 use Polkurier\Webservice\Entity\Order\Address;
@@ -131,8 +130,6 @@ readonly class ErrorMessageResolver
                 . 'if it persists, contact Polkurier.',
                 $e->getResponse()->getStatusCode(),
             ),
-            // Already described for the merchant when it failed.
-            $e instanceof RecentFailureException => __('%1', $e->getMessage()),
             $e instanceof PolkurierException => __('Polkurier error: %1', $e->getMessage()),
             // Translated by whoever threw it, or not ours to translate: used as it is.
             default => __('%1', $e->getMessage()),

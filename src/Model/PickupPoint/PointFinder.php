@@ -7,10 +7,10 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\PickupPoint;
 
+use Magento\Framework\Exception\LocalizedException;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Webservice\Dto\Response\CourierPoint;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * Looks points up by code on Polkurier, and describes them as they're shown next to their codes.
@@ -45,7 +45,7 @@ readonly class PointFinder
                 return null;
             }
             $point = $this->carrierCatalog->findPoint($pointId, \array_values(\array_unique($providers)));
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return null;
         }
 

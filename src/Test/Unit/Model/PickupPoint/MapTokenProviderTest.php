@@ -7,11 +7,11 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Test\Unit\Model\PickupPoint;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Serialize\Serializer\Json;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Polkurier\Shipping\Enum\Cache\CacheTagEnum;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Cache\Type as PolkurierCache;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
@@ -21,7 +21,6 @@ use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Test\Unit\Support\MemoryPolkurierCache;
 use Polkurier\Shipping\Test\Unit\Support\SdkConfig;
 use Polkurier\Shipping\Test\Unit\Support\SdkTestCase;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 use Polkurier\Webservice\Testing\RecordingClient;
 
 #[CoversClass(MapTokenProvider::class)]
@@ -88,10 +87,10 @@ class MapTokenProviderTest extends SdkTestCase
         try {
             $this->createProvider($http, $logger)->getToken();
             self::fail('The failure is reported.');
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
         }
 
-        $this->expectException(RecentFailureException::class);
+        $this->expectException(LocalizedException::class);
         try {
             $this->createProvider($http, $logger)->getToken();
         } finally {

@@ -177,10 +177,14 @@ readonly class BankAccountHandler implements EntityHandlerInterface
 
     /**
      * @return string[]
+     * @throws LocalizedException
      */
     public function synchronize(): array
     {
-        return $this->settingsSynchronizer->synchronize([SyncEntityEnum::BankAccount]);
+        $report = $this->settingsSynchronizer->synchronize([SyncEntityEnum::BankAccount]);
+        $report->assertSucceeded();
+
+        return $report->getLines();
     }
 
     public function getLabel(): string

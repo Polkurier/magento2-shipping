@@ -19,7 +19,6 @@ use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * Turns cash-on-delivery payment off when the chosen Polkurier carrier, or the chosen pickup point,
@@ -101,7 +100,7 @@ readonly class RestrictCashOnDeliveryObserver implements ObserverInterface
             $point = $this->pickupPointManagement->getSelectedPoint((int)$quote->getId(), $shippingMethod, $addressId);
 
             return $point === null || !$this->pickupPointManagement->isCodRefused($point);
-        } catch (PolkurierException|LocalizedException) {
+        } catch (LocalizedException) {
             // Polkurier's failure is logged where it happened; a cart not saved yet has no point.
             return true;
         }

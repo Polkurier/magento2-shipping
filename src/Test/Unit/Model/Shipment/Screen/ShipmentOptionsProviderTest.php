@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Test\Unit\Model\Shipment\Screen;
 
+use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -19,13 +20,11 @@ use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\DefaultSenderPointManager;
-use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Model\Shipment\Placement\SenderMapper;
 use Polkurier\Shipping\Model\Shipment\Screen\ShipmentOptionsProvider;
 use Polkurier\Shipping\Test\Unit\Support\SdkSerializer;
 use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Entity\Order\Address;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(ShipmentOptionsProvider::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -33,14 +32,11 @@ class ShipmentOptionsProviderTest extends TestCase
 {
     public function testAnUnreadableCarrierListSaysWhy(): void
     {
-        $options = $this->createProvider(new ConnectionException('Timed out.'));
+        $options = $this->createProvider(new LocalizedException(__('Timed out.')));
 
         self::assertSame([], $options->getCarriers());
         self::assertSame([], $options->getCarrierFeatures());
-        self::assertSame(
-            'Polkurier could not be reached, or did not answer in time: Timed out.',
-            $options->getCarriersError(),
-        );
+        self::assertSame('Timed out.', $options->getCarriersError());
     }
 
     public function testAReadListHasNoError(): void
@@ -215,7 +211,7 @@ class ShipmentOptionsProviderTest extends TestCase
         $catalog = $this->createStub(CarrierCatalog::class);
         $catalog->method('getCarriers')->willReturnCallback(static function () use (&$reads): array {
             return $reads++ === 0
-                ? throw new ConnectionException('Timed out.')
+                ? throw new LocalizedException(__('Timed out.'))
                 : ['DPD' => new Carrier('DPD', 'DPD', false)];
         });
         $options = $this->createProvider(null, catalog: $catalog);
@@ -305,7 +301,6 @@ class ShipmentOptionsProviderTest extends TestCase
             new CarrierFeatureResolver(),
             $addresses ?? $this->createStub(AddressRepositoryInterface::class),
             $bankAccounts ?? $this->createStub(BankAccountRepositoryInterface::class),
-            new ErrorMessageResolver(),
             $senders ?? $this->createStub(SenderMapper::class),
             $defaultSenderPoints,
             $verification,

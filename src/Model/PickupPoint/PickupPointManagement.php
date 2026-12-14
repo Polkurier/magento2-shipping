@@ -20,12 +20,10 @@ use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\QuotePointFactory;
-use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Dto\Response\CourierPoint;
 use Polkurier\Webservice\Enum\Courier\PointFunctionEnum;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * What the browser says about a point is not trusted: the point is looked up by its code, has to be
@@ -42,7 +40,6 @@ readonly class PickupPointManagement implements PickupPointManagementInterface
         private CarrierFeatureResolver $carrierFeatureResolver,
         private PointFinder $pointFinder,
         private ConfigProvider $configProvider,
-        private ErrorMessageResolver $errorMessageResolver,
     ) {}
 
     public function selectPoint(
@@ -63,13 +60,16 @@ readonly class PickupPointManagement implements PickupPointManagementInterface
         }
         try {
             $carrier = $this->carrierCatalog->getCarrier($carrierCode);
-            if ($carrier === null || !$this->carrierFeatureResolver->isRecipientPointAllowed($carrier)) {
-                throw new InputException(__('The selected delivery method doesn\'t deliver to pickup points.'));
-            }
-            $point = $this->pointFinder->find($pointId, $carrierCode);
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
+            $carrier = false;
+        }
+        if ($carrier === false) {
             // The point is kept by its code, to be checked when placed.
             $point = null;
+        } elseif ($carrier === null || !$this->carrierFeatureResolver->isRecipientPointAllowed($carrier)) {
+            throw new InputException(__('The selected delivery method doesn\'t deliver to pickup points.'));
+        } else {
+            $point = $this->pointFinder->find($pointId, $carrierCode);
         }
         if ($point === false) {
             throw new NoSuchEntityException(__('The chosen pickup point is not available. Choose another one.'));
@@ -148,11 +148,7 @@ readonly class PickupPointManagement implements PickupPointManagementInterface
      */
     private function getCarrier(string $carrierCode): ?Carrier
     {
-        try {
-            return $this->carrierCatalog->getCarrier($carrierCode);
-        } catch (PolkurierException $e) {
-            throw new LocalizedException($this->errorMessageResolver->createPhrase($e), $e);
-        }
+        return $this->carrierCatalog->getCarrier($carrierCode);
     }
 
     /**

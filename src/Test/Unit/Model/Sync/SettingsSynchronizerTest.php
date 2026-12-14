@@ -22,7 +22,9 @@ use Polkurier\Shipping\Model\Sync\AdapterInterface;
 use Polkurier\Shipping\Model\Sync\SettingsSynchronizer;
 use Polkurier\Shipping\Model\Sync\SyncEngine;
 use Polkurier\Shipping\Model\Sync\SyncLock;
+use Polkurier\Shipping\Model\Sync\SyncReportFactory;
 use Polkurier\Shipping\Model\Sync\SyncResult;
+use Polkurier\Shipping\Test\Unit\Support\NewingObjectManager;
 
 #[CoversClass(SettingsSynchronizer::class)]
 #[CoversClass(SyncResult::class)]
@@ -49,7 +51,7 @@ class SettingsSynchronizerTest extends TestCase
 
     public function testEveryKindRunsWhenNoneIsNamed(): void
     {
-        $summary = $this->createSettingsSynchronizer()->synchronize();
+        $summary = $this->createSettingsSynchronizer()->synchronize()->getLines();
 
         self::assertSame(
             [SyncEntityEnum::Address, SyncEntityEnum::BankAccount, SyncEntityEnum::PackTemplate],
@@ -61,7 +63,7 @@ class SettingsSynchronizerTest extends TestCase
 
     public function testOnlyTheNamedKindsRun(): void
     {
-        $summary = $this->createSettingsSynchronizer()->synchronize([SyncEntityEnum::PackTemplate]);
+        $summary = $this->createSettingsSynchronizer()->synchronize([SyncEntityEnum::PackTemplate])->getLines();
 
         self::assertSame([SyncEntityEnum::PackTemplate], $this->ran);
         self::assertStringStartsWith('Pack templates:', $summary[0]);
@@ -91,7 +93,7 @@ class SettingsSynchronizerTest extends TestCase
     {
         $this->failing = [SyncEntityEnum::Address];
 
-        $summary = $this->createSettingsSynchronizer()->synchronize();
+        $summary = $this->createSettingsSynchronizer()->synchronize()->getLines();
 
         self::assertSame(
             [SyncEntityEnum::Address, SyncEntityEnum::BankAccount, SyncEntityEnum::PackTemplate],
@@ -104,11 +106,20 @@ class SettingsSynchronizerTest extends TestCase
     public function testWhenEveryKindFailsItIsAnError(): void
     {
         $this->failing = [SyncEntityEnum::PackTemplate];
+        $report = $this->createSettingsSynchronizer()->synchronize([SyncEntityEnum::PackTemplate]);
 
+        self::assertTrue($report->isFailed());
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('Pack templates: Unreadable.');
 
-        $this->createSettingsSynchronizer()->synchronize([SyncEntityEnum::PackTemplate]);
+        $report->assertSucceeded();
+    }
+
+    public function testAKindThatRanKeepsTheReportFromBeingAnError(): void
+    {
+        $this->failing = [SyncEntityEnum::Address];
+
+        self::assertFalse($this->createSettingsSynchronizer()->synchronize()->isFailed());
     }
 
     private function createLockManager(): LockManagerInterface
@@ -146,6 +157,7 @@ class SettingsSynchronizerTest extends TestCase
             new ErrorMessageResolver(),
             new SyncLock($this->createLockManager()),
             $this->createStub(Logger::class),
+            NewingObjectManager::createFactory(SyncReportFactory::class),
             $this->createAdapter(AddressSyncAdapter::class, SyncEntityEnum::Address),
             $this->createAdapter(BankAccountSyncAdapter::class, SyncEntityEnum::BankAccount),
             $this->createAdapter(PackTemplateSyncAdapter::class, SyncEntityEnum::PackTemplate),

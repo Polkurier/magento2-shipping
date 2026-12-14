@@ -12,7 +12,6 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Polkurier\Shipping\Exception\PlacementUncertainException;
 use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Model\Sdk\PolkurierClient;
 use Polkurier\Shipping\Model\Sdk\ShipmentGateway;
@@ -60,12 +59,12 @@ class ShipmentGatewayTest extends TestCase
         $client = $this->createStub(PolkurierClient::class);
         $client->method('getOrders')->willReturn($orders);
 
+        $gateway = new ShipmentGateway($client, new ErrorMessageResolver());
         try {
-            (new ShipmentGateway($client, new ErrorMessageResolver()))
-                ->placeOrder(new CreateOrderMessage(new Order('DPD')));
+            $gateway->placeOrder(new CreateOrderMessage(new Order('DPD')));
             self::fail('The failure is reported.');
         } catch (LocalizedException $e) {
-            self::assertSame($uncertain, $e instanceof PlacementUncertainException);
+            self::assertSame($uncertain, $gateway->isPossiblyPlaced($e));
         }
     }
 

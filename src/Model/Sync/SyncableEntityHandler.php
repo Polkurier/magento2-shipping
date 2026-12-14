@@ -81,7 +81,10 @@ abstract readonly class SyncableEntityHandler implements EntityHandlerInterface
      */
     public function synchronize(): array
     {
-        return $this->settingsSynchronizer->synchronize([$this->adapter->getEntityType()]);
+        $report = $this->settingsSynchronizer->synchronize([$this->adapter->getEntityType()]);
+        $report->assertSucceeded();
+
+        return $report->getLines();
     }
 
     /**

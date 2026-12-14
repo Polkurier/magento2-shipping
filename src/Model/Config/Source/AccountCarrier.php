@@ -7,9 +7,9 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\Config\Source;
 
+use Magento\Framework\Exception\LocalizedException;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierNameProvider;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * Every carrier of the Polkurier account, for choosing the available carriers.
@@ -25,7 +25,7 @@ readonly class AccountCarrier extends AbstractOptions
     {
         try {
             $carriers = $this->carrierCatalog->getAccountCarriers();
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return [];
         }
         $options = [];

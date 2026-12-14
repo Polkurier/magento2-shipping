@@ -7,10 +7,10 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\PickupPoint;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 use Polkurier\Shipping\Api\PolkurierClientInterface;
 use Polkurier\Shipping\Enum\Cache\CacheTagEnum;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Cache\Type as PolkurierCache;
 use Polkurier\Shipping\Model\Sdk\AccountCache;
@@ -39,11 +39,18 @@ class MapTokenProvider implements ResetAfterRequestInterface
     private const string NO_TOKEN = '-';
 
     /**
-     * Answers already given in this request, by cache key: the token, or the failure.
+     * Tokens already given in this request, by cache key.
      *
-     * @var array<string, string|PolkurierException>
+     * @var array<string, string>
      */
     private array $answers = [];
+
+    /**
+     * Why the token couldn't be had a moment ago, described for the merchant, by cache key.
+     *
+     * @var array<string, string>
+     */
+    private array $failed = [];
 
     public function __construct(
         private readonly PolkurierClientInterface $polkurierClient,
@@ -55,36 +62,36 @@ class MapTokenProvider implements ResetAfterRequestInterface
 
     /**
      * @return string empty when Polkurier gives no token
-     * @throws PolkurierException
+     * @throws LocalizedException
      */
     public function getToken(): string
     {
         $key = $this->accountCache->buildKey('map_token');
         if (isset($this->answers[$key])) {
-            return $this->answer($this->answers[$key]);
+            return $this->answers[$key];
+        }
+        if (isset($this->failed[$key])) {
+            $this->throwFailure($key, $this->failed[$key]);
         }
         $cached = $this->polkurierCache->load($key);
         if (\is_string($cached) && $cached !== '') {
             return $this->answers[$key] = $cached;
         }
         $failure = $this->polkurierCache->loadFailure($key);
+        if ($failure === self::NO_TOKEN) {
+            return $this->answers[$key] = '';
+        }
         if ($failure !== null) {
-            return $this->answer(
-                $this->answers[$key] = $failure === self::NO_TOKEN ? '' : new RecentFailureException($failure),
-            );
+            $this->throwFailure($key, $failure);
         }
 
         try {
             $token = $this->polkurierClient->getGeo()->getMapToken()->token;
         } catch (PolkurierException $e) {
             $this->logger->warning('Pickup point map token unavailable', ['exception' => $e]);
-            $this->polkurierCache->saveFailure(
-                $key,
-                (string)$this->errorMessageResolver->createPhrase($e),
-                CacheTagEnum::MapToken,
-            );
-
-            throw $this->answers[$key] = $e;
+            $reason = (string)$this->errorMessageResolver->createPhrase($e);
+            $this->polkurierCache->saveFailure($key, $reason, CacheTagEnum::MapToken);
+            $this->throwFailure($key, $reason, $e);
         }
         if ($token !== '') {
             $this->polkurierCache->save($token, $key, [CacheTagEnum::MapToken->value], self::CACHE_LIFETIME);
@@ -99,7 +106,7 @@ class MapTokenProvider implements ResetAfterRequestInterface
      * When the token from getToken() stops working, as a Unix timestamp: the expiry of that JWT, or
      * 0 when there's no token.
      *
-     * @throws PolkurierException
+     * @throws LocalizedException
      */
     public function getExpiry(): int
     {
@@ -124,7 +131,7 @@ class MapTokenProvider implements ResetAfterRequestInterface
     {
         try {
             return ['token' => $this->getToken(), 'expires' => $this->getExpiry()];
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return ['token' => '', 'expires' => 0];
         }
     }
@@ -132,17 +139,20 @@ class MapTokenProvider implements ResetAfterRequestInterface
     public function _resetState(): void
     {
         $this->answers = [];
+        $this->failed = [];
     }
 
     /**
-     * @throws PolkurierException
+     * Remembers the failure for the rest of the request, and reports it.
+     *
+     * @param string $reason described for the merchant
+     *
+     * @throws LocalizedException
      */
-    private function answer(string|PolkurierException $answer): string
+    private function throwFailure(string $key, string $reason, ?\Exception $cause = null): never
     {
-        if ($answer instanceof PolkurierException) {
-            throw $answer;
-        }
+        $this->failed[$key] = $reason;
 
-        return $answer;
+        throw new LocalizedException(__('%1', $reason), $cause);
     }
 }

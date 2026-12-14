@@ -9,6 +9,7 @@ namespace Polkurier\Shipping\Ui\Component\Form\Carrier;
 
 use Magento\Framework\App\Request\DataPersistorInterface;
 use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Store\Model\StoreManagerInterface;
 use Polkurier\Shipping\Api\AddressRepositoryInterface;
 use Polkurier\Shipping\Api\Data\CarrierConfigInterface;
@@ -26,7 +27,6 @@ use Polkurier\Shipping\Model\ResourceModel\CarrierConfig\Collection;
 use Polkurier\Shipping\Model\ResourceModel\CarrierConfig\CollectionFactory;
 use Polkurier\Shipping\Ui\Component\Form\FormDataProvider;
 use Polkurier\Webservice\Dto\Response\Carrier;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * A carrier's checkout settings, with its price_info spread into the form's price and tier rows,
@@ -158,7 +158,7 @@ class DataProvider extends FormDataProvider
     {
         try {
             return $this->carrierCatalog->getCarrier($code);
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return null;
         }
     }

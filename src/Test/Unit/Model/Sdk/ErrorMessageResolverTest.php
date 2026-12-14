@@ -11,7 +11,6 @@ use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Webservice\Dto\Request\Order\CreateOrderMessage;
 use Polkurier\Webservice\Dto\Response\ErrorMessage;
@@ -233,10 +232,6 @@ class ErrorMessageResolverTest extends TestCase
             (string)$messages->createPhrase(new MalformedResponseException('Not JSON', $response)),
         );
         self::assertSame(
-            'Polkurier did not answer a moment ago.',
-            (string)$messages->createPhrase(new RecentFailureException('Polkurier did not answer a moment ago.')),
-        );
-        self::assertSame(
             'Polkurier error: Something else',
             (string)$messages->createPhrase(new PolkurierException('Something else')),
         );
@@ -280,7 +275,7 @@ class ErrorMessageResolverTest extends TestCase
     public function testATextDescribedAlreadyOnlyFillsAPlaceholder(): void
     {
         $phrase = (new ErrorMessageResolver())->createPhrase(
-            new RecentFailureException('Polkurier did not answer a moment ago.'),
+            new LocalizedException(__('Polkurier did not answer a moment ago.')),
         );
 
         self::assertSame('%1', $phrase->getText());

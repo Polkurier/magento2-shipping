@@ -10,6 +10,7 @@ namespace Polkurier\Shipping\Test\Unit\Observer\Checkout;
 use Magento\Framework\DataObject;
 use Magento\Framework\Event;
 use Magento\Framework\Event\Observer;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
@@ -24,7 +25,6 @@ use Polkurier\Shipping\Model\Carrier\Polkurier;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Observer\Checkout\RestrictCashOnDeliveryObserver;
 use Polkurier\Webservice\Dto\Response\Carrier;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(RestrictCashOnDeliveryObserver::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -183,7 +183,7 @@ class RestrictCashOnDeliveryObserverTest extends TestCase
         $catalog = $this->createStub(CarrierCatalog::class);
         $catalog->method('getCarrier')->willReturnCallback(function (string $code): ?Carrier {
             if ($this->outage) {
-                throw new ConnectionException('Timed out');
+                throw new LocalizedException(__('Timed out'));
             }
 
             return isset($this->collects[$code]) ? new Carrier($code, $code, false) : null;

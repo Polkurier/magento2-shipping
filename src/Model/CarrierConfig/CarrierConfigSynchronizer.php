@@ -19,7 +19,6 @@ use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierNameProvider;
 use Polkurier\Shipping\Model\CarrierConfigFactory;
 use Polkurier\Shipping\Model\ResourceModel\CarrierConfig as CarrierConfigResource;
-use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Webservice\Dto\Response\Carrier;
 
 /**
@@ -37,21 +36,18 @@ readonly class CarrierConfigSynchronizer
         private CarrierConfigRepositoryInterface $carrierConfigRepository,
         private CarrierConfigFactory $carrierConfigFactory,
         private CarrierConfigResource $carrierConfigResource,
-        private ErrorMessageResolver $errorMessageResolver,
         private NotifierInterface $notifier,
         private UrlInterface $url,
     ) {}
 
     /**
      * @return int how many carriers the account offers
-     * @throws LocalizedException when Polkurier can't be asked, as said by {@see ErrorMessageResolver}
+     * @throws LocalizedException when Polkurier can't be asked
      * @throws CouldNotSaveException
      */
     public function synchronize(): int
     {
-        $carriers = $this->errorMessageResolver->callTranslated(
-            fn(): array => $this->carrierCatalog->refreshAccountCarriers(),
-        );
+        $carriers = $this->carrierCatalog->refreshAccountCarriers();
         $this->carrierConfigProvider->reset();
         $existing = $this->carrierConfigProvider->getAll();
         $last = \array_reduce($existing, static fn(int $max, $config): int => \max($max, $config->getSortOrder()), 0);

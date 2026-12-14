@@ -7,11 +7,11 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\Carrier;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use Polkurier\Shipping\Api\PolkurierClientInterface;
 use Polkurier\Shipping\Enum\Cache\CacheTagEnum;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Cache\Type as PolkurierCache;
 use Polkurier\Shipping\Model\Sdk\AccountCache;
@@ -61,7 +61,8 @@ class CarrierCatalog implements ResetAfterRequestInterface
     private array $loaded = [];
 
     /**
-     * @var array<string, PolkurierException>
+     * @var array<string, string> why each kind failed a moment ago, described for the merchant, by
+     *      cache key
      */
     private array $failed = [];
 
@@ -80,7 +81,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
      * carriers set in the configuration, if any. Everything that offers carriers uses this list.
      *
      * @return array<string, Carrier> keyed by service code
-     * @throws PolkurierException when the list is not cached and the API cannot be asked
+     * @throws LocalizedException when the list is not cached and the API cannot be asked
      */
     public function getCarriers(): array
     {
@@ -91,7 +92,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
      * Every carrier of the account, whatever the configuration narrows it to.
      *
      * @return array<string, Carrier> keyed by service code
-     * @throws PolkurierException when the list is not cached and the API cannot be asked
+     * @throws LocalizedException when the list is not cached and the API cannot be asked
      */
     public function getAccountCarriers(): array
     {
@@ -100,7 +101,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
             return $this->loaded[$key];
         }
         if (isset($this->failed[$key])) {
-            throw $this->failed[$key];
+            $this->throwFailure($key, $this->failed[$key]);
         }
 
         $carriers = $this->readCache($key);
@@ -109,20 +110,16 @@ class CarrierCatalog implements ResetAfterRequestInterface
         }
         $failure = $this->polkurierCache->loadFailure($key);
         if ($failure !== null) {
-            throw $this->failed[$key] = new RecentFailureException($failure);
+            $this->throwFailure($key, $failure);
         }
 
         try {
             $carriers = $this->fetch();
         } catch (PolkurierException $e) {
             $this->logger->warning('Polkurier carrier list unavailable', ['exception' => $e]);
-            $this->polkurierCache->saveFailure(
-                $key,
-                (string)$this->errorMessageResolver->createPhrase($e),
-                CacheTagEnum::Carriers,
-            );
-
-            throw $this->failed[$key] = $e;
+            $reason = (string)$this->errorMessageResolver->createPhrase($e);
+            $this->polkurierCache->saveFailure($key, $reason, CacheTagEnum::Carriers);
+            $this->throwFailure($key, $reason, $e);
         }
 
         return $this->keep($key, $carriers);
@@ -133,18 +130,18 @@ class CarrierCatalog implements ResetAfterRequestInterface
      * the account is dropped only once the new list is in, so a failure leaves it as it was.
      *
      * @return array<string, Carrier> by carrier code
-     * @throws PolkurierException
+     * @throws LocalizedException
      */
     public function refreshAccountCarriers(): array
     {
-        $carriers = $this->fetch();
+        $carriers = $this->errorMessageResolver->callTranslated($this->fetch(...));
         $this->clean();
 
         return $this->keep($this->getCacheKey(), $carriers);
     }
 
     /**
-     * @throws PolkurierException
+     * @throws LocalizedException
      */
     public function getCarrier(string $code): ?Carrier
     {
@@ -157,7 +154,7 @@ class CarrierCatalog implements ResetAfterRequestInterface
      * @param string[] $providers
      *
      * @return CourierPoint|null null when there is no such point
-     * @throws PolkurierException {@see RecentFailureException} while Polkurier couldn't be asked a moment ago
+     * @throws LocalizedException also while Polkurier couldn't be asked a moment ago
      */
     public function findPoint(string $pointId, array $providers): ?CourierPoint
     {
@@ -185,11 +182,8 @@ class CarrierCatalog implements ResetAfterRequestInterface
         }
         foreach ([$this->getCacheKey(), $this->getPointsFailureKey()] as $failing) {
             $failure = $this->failed[$failing] ?? $this->polkurierCache->loadFailure($failing);
-            if ($failure instanceof PolkurierException) {
-                throw $failure;
-            }
             if ($failure !== null) {
-                throw new RecentFailureException($failure);
+                $this->throwFailure($failing, $failure);
             }
         }
 
@@ -199,16 +193,13 @@ class CarrierCatalog implements ResetAfterRequestInterface
             $this->logger->warning('Polkurier pickup point lookup failed', ['exception' => $e]);
             // Polkurier unreachable or busy: not asked again for a while. A refusal of this point
             // says nothing of the next one.
+            $reason = (string)$this->errorMessageResolver->createPhrase($e);
             if ($this->errorMessageResolver->isTransient($e)) {
-                $this->polkurierCache->saveFailure(
-                    $this->getPointsFailureKey(),
-                    (string)$this->errorMessageResolver->createPhrase($e),
-                    CacheTagEnum::Points,
-                );
-                $this->failed[$this->getPointsFailureKey()] = $e;
+                $this->polkurierCache->saveFailure($this->getPointsFailureKey(), $reason, CacheTagEnum::Points);
+                $this->throwFailure($this->getPointsFailureKey(), $reason, $e);
             }
 
-            throw $e;
+            throw new LocalizedException(__('%1', $reason), $e);
         }
         try {
             $data = $point === null ? self::NO_POINT : $this->polkurierClient->getSerializer()->encode($point);
@@ -235,6 +226,20 @@ class CarrierCatalog implements ResetAfterRequestInterface
     {
         $this->loaded = [];
         $this->failed = [];
+    }
+
+    /**
+     * Remembers the failure for the rest of the request, and reports it.
+     *
+     * @param string $reason described for the merchant
+     *
+     * @throws LocalizedException
+     */
+    private function throwFailure(string $key, string $reason, ?\Exception $cause = null): never
+    {
+        $this->failed[$key] = $reason;
+
+        throw new LocalizedException(__('%1', $reason), $cause);
     }
 
     /**

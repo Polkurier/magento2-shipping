@@ -12,7 +12,6 @@ use Magento\Sales\Model\Order;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
 use Polkurier\Shipping\Api\Data\ShipmentInterface;
 use Polkurier\Shipping\Enum\Sdk\ApiEventEnum;
-use Polkurier\Shipping\Exception\PlacementUncertainException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Sdk\ApiEventDispatcher;
 use Polkurier\Shipping\Model\Sdk\ApplicationIdProvider;
@@ -109,9 +108,10 @@ readonly class PlacementService
 
         try {
             $created = $this->shipmentGateway->placeOrder($message);
-        } catch (PlacementUncertainException $e) {
-            return $this->markUnknown($shipment, $order, $e);
         } catch (LocalizedException $e) {
+            if ($this->shipmentGateway->isPossiblyPlaced($e)) {
+                return $this->markUnknown($shipment, $order, $e);
+            }
             if ($this->errorMessageResolver->isTransient($e)) {
                 $this->attemptRecorder->recordFailed($shipment, $e->getMessage());
             } else {
@@ -222,7 +222,7 @@ readonly class PlacementService
     private function markUnknown(
         ShipmentInterface $shipment,
         Order $order,
-        PlacementUncertainException $e,
+        LocalizedException $e,
     ): ShipmentInterface {
         $this->logger->warning('Polkurier create_order outcome unknown', [
             'order' => $order->getIncrementId(),

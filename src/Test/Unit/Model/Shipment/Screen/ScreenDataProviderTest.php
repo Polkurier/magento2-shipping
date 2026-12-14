@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Test\Unit\Model\Shipment\Screen;
 
+use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,6 @@ use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData\PointsMap;
 use Polkurier\Webservice\Dto\Response\CourierPoint;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(ScreenDataProvider::class)]
 #[CoversClass(PointFinder::class)]
@@ -58,7 +58,7 @@ class ScreenDataProviderTest extends TestCase
     public function testWhatCantBeToldIsNeverTakenAsClosed(): void
     {
         self::assertNull(
-            $this->createProvider(new ConnectionException('cURL error 7'))
+            $this->createProvider(new LocalizedException(__('cURL error 7')))
                 ->findRecipientPoint('INPOST_PACZKOMAT', 'WAW195M'),
             'Polkurier unreachable.',
         );

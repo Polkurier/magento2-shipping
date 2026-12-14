@@ -7,8 +7,8 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\Sync;
 
+use Magento\Framework\Exception\LocalizedException;
 use Polkurier\Shipping\Enum\Sync\SyncEntityEnum;
-use Polkurier\Shipping\Exception\SynchronizationFailedException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Address\AddressSyncAdapter;
 use Polkurier\Shipping\Model\BankAccount\BankAccountSyncAdapter;
@@ -19,7 +19,7 @@ use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
  * Brings the address book, bank accounts and pack templates kept in Magento level with the
  * Polkurier account; the later change wins. Runs every kind of entry, or the kinds asked for. A
  * kind that can't be synchronized doesn't stop the others: its failure is logged and reported with
- * their summaries. It's an error only when every kind asked for failed.
+ * their summaries.
  */
 readonly class SettingsSynchronizer
 {
@@ -33,6 +33,7 @@ readonly class SettingsSynchronizer
         private ErrorMessageResolver $errorMessageResolver,
         private SyncLock $syncLock,
         private Logger $logger,
+        private SyncReportFactory $syncReportFactory,
         AddressSyncAdapter $addressSyncAdapter,
         BankAccountSyncAdapter $bankAccountSyncAdapter,
         PackTemplateSyncAdapter $packTemplateSyncAdapter,
@@ -43,19 +44,17 @@ readonly class SettingsSynchronizer
     /**
      * @param SyncEntityEnum[] $entities the kinds to synchronize; empty means all
      *
-     * @return string[] a human-readable summary line per kind
+     * @throws LocalizedException while another synchronization is running
      */
-    public function synchronize(array $entities = []): array
+    public function synchronize(array $entities = []): SyncReport
     {
-        return $this->syncLock->run(fn(): array => $this->run($entities));
+        return $this->syncLock->run(fn(): SyncReport => $this->run($entities));
     }
 
     /**
      * @param SyncEntityEnum[] $entities
-     *
-     * @return string[]
      */
-    private function run(array $entities): array
+    private function run(array $entities): SyncReport
     {
         $summary = [];
         $failures = [];
@@ -77,13 +76,10 @@ readonly class SettingsSynchronizer
                 $lastFailure = $e;
             }
         }
-        if ($summary === [] && $failures !== []) {
-            throw new SynchronizationFailedException(
-                __('Synchronization with Polkurier failed. %1', \implode(' ', $failures)),
-                $lastFailure,
-            );
-        }
-
-        return \array_merge($summary, $failures);
+        return $this->syncReportFactory->create([
+            'summaries' => $summary,
+            'failures' => $failures,
+            'lastFailure' => $lastFailure,
+        ]);
     }
 }

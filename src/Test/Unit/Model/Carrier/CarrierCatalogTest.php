@@ -7,12 +7,12 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Test\Unit\Model\Carrier;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Serialize\Serializer\Json;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Enum\Cache\CacheTagEnum;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Cache\Type as PolkurierCache;
 use Polkurier\Shipping\Model\Carrier\AvailableCarrierFilter;
@@ -103,13 +103,13 @@ class CarrierCatalogTest extends TestCase
         $this->failure = new ConnectionException('Timed out');
         try {
             $this->createCatalog()->getAccountCarriers();
-        } catch (ConnectionException) {
+        } catch (LocalizedException) {
         }
 
         try {
             $this->createCatalog()->findPoint('WAW195M', ['INPOST']);
             self::fail('Not asked: Polkurier failed a moment ago.');
-        } catch (RecentFailureException) {
+        } catch (LocalizedException) {
         }
         self::assertSame([], $this->pointRequests);
     }
@@ -120,14 +120,14 @@ class CarrierCatalogTest extends TestCase
         try {
             $this->createCatalog()->findPoint('WAW195M', ['INPOST']);
             self::fail('The failure is thrown.');
-        } catch (ConnectionException) {
+        } catch (LocalizedException) {
         }
         $this->pointFailure = null;
 
         try {
             $this->createCatalog()->findPoint('KRA01M', ['INPOST']);
             self::fail('Not asked: Polkurier failed a moment ago.');
-        } catch (RecentFailureException) {
+        } catch (LocalizedException) {
         }
         self::assertSame(['WAW195M'], $this->pointRequests);
         self::assertContains(PolkurierCache::FAILURE_LIFETIME, $this->cache->lifetimes);
@@ -143,7 +143,7 @@ class CarrierCatalogTest extends TestCase
         );
         try {
             $this->createCatalog()->findPoint('???', ['INPOST']);
-        } catch (WebserviceException) {
+        } catch (LocalizedException) {
         }
         $this->pointFailure = null;
 
@@ -218,8 +218,8 @@ class CarrierCatalogTest extends TestCase
             try {
                 $catalog->getAccountCarriers();
                 self::fail('The failure is reported every time.');
-            } catch (ConnectionException $e) {
-                self::assertSame('Timed out.', $e->getMessage());
+            } catch (LocalizedException $e) {
+                self::assertSame('Polkurier could not be reached, or did not answer in time: Timed out.', $e->getMessage());
             }
         }
         self::assertSame(1, $this->requests);
@@ -231,17 +231,14 @@ class CarrierCatalogTest extends TestCase
         $this->failure = new ConnectionException('Timed out.');
         try {
             $this->createCatalog()->getAccountCarriers();
-        } catch (ConnectionException) {
+        } catch (LocalizedException) {
         }
 
         try {
             $this->createCatalog()->getAccountCarriers();
             self::fail('The failure is reported again.');
-        } catch (RecentFailureException $e) {
-            self::assertSame(
-                'Polkurier could not be reached, or did not answer in time: Timed out.',
-                (string)(new ErrorMessageResolver())->createPhrase($e),
-            );
+        } catch (LocalizedException $e) {
+            self::assertSame('Polkurier could not be reached, or did not answer in time: Timed out.', $e->getMessage());
         }
         self::assertSame(1, $this->requests, 'The next request is told without waiting for the API.');
         self::assertSame([PolkurierCache::FAILURE_LIFETIME], \array_values($this->cache->lifetimes));
@@ -254,7 +251,7 @@ class CarrierCatalogTest extends TestCase
         $catalog = $this->createCatalog();
         try {
             $catalog->getAccountCarriers();
-        } catch (ConnectionException) {
+        } catch (LocalizedException) {
         }
         $this->failure = null;
 
@@ -279,7 +276,7 @@ class CarrierCatalogTest extends TestCase
         try {
             $this->createCatalog()->refreshAccountCarriers();
             self::fail('The failure is said.');
-        } catch (ConnectionException) {
+        } catch (LocalizedException) {
         }
 
         self::assertSame(

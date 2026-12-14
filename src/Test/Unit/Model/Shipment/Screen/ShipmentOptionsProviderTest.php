@@ -15,6 +15,7 @@ use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\AddressInterface;
 use Polkurier\Shipping\Api\Data\BankAccountInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
+use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\DefaultSenderPointManager;
@@ -294,6 +295,11 @@ class ShipmentOptionsProviderTest extends TestCase
             static fn(Carrier $carrier): ?string => $carrier->serviceCode === 'INPOST_PACZKOMAT' ? 'KRA01M' : null,
         );
 
+        $verification = $this->createStub(VerificationStates::class);
+        $verification->method('buildLabel')->willReturnCallback(
+            static fn(BankAccountInterface $account): string => $account->getName() . ' — ' . $account->getNumber(),
+        );
+
         return new ShipmentOptionsProvider(
             $catalog,
             new CarrierFeatureResolver(),
@@ -302,6 +308,7 @@ class ShipmentOptionsProviderTest extends TestCase
             new ErrorMessageResolver(),
             $senders ?? $this->createStub(SenderMapper::class),
             $defaultSenderPoints,
+            $verification,
         );
     }
 }

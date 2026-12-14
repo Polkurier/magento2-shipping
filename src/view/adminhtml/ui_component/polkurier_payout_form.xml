@@ -62,7 +62,7 @@
                     <item name="component" xsi:type="string">Magento_Ui/js/form/components/html</item>
                     <item name="template" xsi:type="string">Polkurier_Shipping/form/field-note</item>
                     <item name="additionalClasses" xsi:type="string">polkurier-form-note</item>
-                    <item name="content" xsi:type="string" translate="true">Requesting the payout asks for your confirmation: Polkurier sends you a confirmation code to enter.</item>
+                    <item name="content" xsi:type="string" translate="true">Requesting the payout asks for your confirmation with a confirmation code.</item>
                 </item>
             </argument>
         </container>

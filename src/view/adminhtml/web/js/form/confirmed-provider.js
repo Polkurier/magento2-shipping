@@ -4,9 +4,9 @@
  */
 /**
  * The data of a form Polkurier saves only once confirmed (a bank account, a payout). Saving first
- * asks for the confirmation in a modal: either the confirmation code, which Polkurier is asked to
- * send right then, or the security PIN, where the account locks the form's entries with one. The
- * form is saved once it's given; if the modal is cancelled, nothing is saved.
+ * asks for the confirmation in a modal: the confirmation code, which Polkurier is asked to send
+ * right then, and the security PIN beside it where the account locks the form's entries with one.
+ * The form is saved once it's given; if the modal is cancelled, nothing is saved.
  */
 define([
     'jquery',
@@ -22,7 +22,7 @@ define([
         defaults: {
             confirmation: {
                 // Paths below "data": the URL that sends the code, and the flag that asks for the PIN
-                // instead.
+                // beside it.
                 codeUrl: 'urls.send_code',
                 pinLocked: '',
                 // Paths below "data" that receive what's typed in and the code's token.
@@ -41,13 +41,7 @@ define([
          * @returns {Object}
          */
         save: function (options) {
-            const settings = this.confirmation;
-
-            if (settings.pinLocked && this.get('data.' + settings.pinLocked)) {
-                this.ask(options, {pin: true});
-            } else {
-                this.sendCode(options, null);
-            }
+            this.sendCode(options, null);
 
             return this;
         },
@@ -86,7 +80,11 @@ define([
                             .removeClass('message-error error');
                         dialog.find('[name=code]').val('').trigger('focus');
                     } else {
-                        this.ask(options, {code: true, sent: response.message});
+                        this.ask(options, {
+                            code: true,
+                            pin: Boolean(this.confirmation.pinLocked && this.get('data.' + this.confirmation.pinLocked)),
+                            sent: response.message
+                        });
                     }
                 }.bind(this),
                 fail: function () {
@@ -102,11 +100,11 @@ define([
         },
 
         /**
-         * Opens the modal asking for the code or the PIN; once confirmed, the form is saved with it.
-         * The page has one such modal, filled in each time.
+         * Opens the modal asking for the code, and the PIN where it's needed; once confirmed, the form
+         * is saved with them. The page has one such modal, filled in each time.
          *
          * @param {Object} [options]
-         * @param {{code: Boolean, pin: Boolean, sent: String}} what
+         * @param {{code: Boolean, pin: Boolean, sent: String}} what the PIN is required when pin is set
          */
         ask: function (options, what) {
             const settings = this.confirmation,
@@ -135,20 +133,22 @@ define([
 
             this.pending = {options: options, what: what};
             dialog.empty();
-            if (what.code) {
-                dialog.append($('<p class="polkurier-confirm__sent"/>').text(what.sent || ''));
-                dialog.append(field('code', $t('Confirmation code'), 'text'));
-                dialog.append($('<p/>').append(
-                    $('<button type="button" class="action-link"/>')
-                        .text($t('Send a new code'))
-                        .on('click', this.sendCode.bind(this, options, dialog))
+            dialog.append($('<p class="polkurier-confirm__sent"/>').text(what.sent || ''));
+            dialog.append(field('code', $t('Confirmation code'), 'text'));
+            dialog.append($('<p/>').append(
+                $('<button type="button" class="action-link"/>')
+                    .text($t('Send a new code'))
+                    .on('click', this.sendCode.bind(this, options, dialog))
+            ));
+            if (what.pin && settings.pinField) {
+                dialog.append(field(
+                    'pin',
+                    $t('Security PIN'),
+                    'password',
+                    $t('Your Polkurier account locks this with a security PIN.')
                 ));
-                if (settings.optionalPin && settings.pinField) {
-                    dialog.append(field('pin', $t('Security PIN'), 'password', settings.optionalPinNote));
-                }
-            } else {
-                dialog.append($('<p/>').text($t('Your Polkurier account locks this with a security PIN.')));
-                dialog.append(field('pin', $t('Security PIN'), 'password'));
+            } else if (settings.optionalPin && settings.pinField) {
+                dialog.append(field('pin', $t('Security PIN'), 'password', settings.optionalPinNote));
             }
             dialog.append($('<div class="message message-error error polkurier-confirm__error" role="alert"/>').hide());
             dialog.modal('openModal');

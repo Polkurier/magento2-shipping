@@ -85,8 +85,8 @@ Other changes, on either side, wait for one of these runs.
 ## Bank accounts
 
 Polkurier accepts a bank account change only with the account holder's confirmation. Saving needs
-the security PIN when the account locks bank account changes, and otherwise a two-factor code, one
-per save. Deleting needs the PIN when the account is locked. The sync can't supply either, so it
+a two-factor code, one per save, and the security PIN beside it when the account locks bank account
+changes. Deleting needs the PIN when the account is locked. The sync can't supply either, so it
 never sends bank accounts: their local changes and deletions wait as `unconfirmed` until the
 merchant confirms them in the admin form. Pulling bank accounts works as for the others.
 
@@ -95,7 +95,7 @@ The admin form goes through
 
 ```
 saved in the form ................................ stored as unconfirmed
-├── without the PIN or a two-factor code ......... waits as unconfirmed
+├── without a two-factor code ...................... waits as unconfirmed
 └── with one: Publisher::save()
     ├── accepted ................................. synced
     └── refused .................................. waits as unconfirmed, the reason in sync_error
@@ -106,8 +106,32 @@ deleted in the form .............................. Publisher::delete(), with the
 ```
 
 [`Model\BankAccount\Publisher`](../../src/Model/BankAccount/Publisher.php) sends a bank account
-change with its confirmation. `isPinLocked()` tells which kind of confirmation to ask for, and
+change with its confirmation. `isPinLocked()` tells whether to ask for the PIN beside the code, and
 `requestCode()` sends the two-factor code.
+
+### Verification
+
+Polkurier can require verified bank accounts for cash on delivery; it then refuses a shipment with
+`error_code` `BANK_ACCOUNT_NOT_VERIFIED` (with the unverified numbers) or `BANK_ACCOUNT_REQUIRED`.
+[`Model\Sdk\ErrorMessageResolver`](../../src/Model/Sdk/ErrorMessageResolver.php) recognises these
+and the other bank account refusals by `error_code`, falling back to `status_code`;
+`findUnverifiedBankAccountNumbers()` reads the numbers off the first. On the shipment screen,
+[`Model\Admin\UnverifiedBankAccountMessageFactory`](../../src/Model/Admin/UnverifiedBankAccountMessageFactory.php)
+shows that refusal with a link per number, for users allowed `Polkurier_Shipping::bank_accounts`.
+None of these refusals is retried.
+
+An account is verified by saving it with `ownership_statement_accepted`, the merchant's declaration
+of holding the account.
+[`Model\BankAccount\OwnershipStatementProvider`](../../src/Model/BankAccount/OwnershipStatementProvider.php)
+reads the declaration's text and version from `get_system_info`, cached for 6 hours per account; the
+form shows the checkbox only when Polkurier publishes one, unticked, and the handler sends the flag
+only when the posted form showed it and it was ticked. The accepted version is stored in
+`polkurier_bank_account.ownership_statement_version`.
+
+Whether an account is verified is not stored: it is read from `get_bank_accounts` by
+[`Model\BankAccount\VerificationStates`](../../src/Model/BankAccount/VerificationStates.php),
+cached for 15 minutes per account and dropped once Polkurier accepts a save or delete. It is shown
+in the bank account list and form and in the bank account choices of the shipping and payout forms.
 
 The PIN, two-factor token and code are never stored, logged, kept in the form's persisted data or
 put into events.

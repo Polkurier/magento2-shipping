@@ -16,8 +16,8 @@ the payout form ............... starts from getConfig(), the account's payout se
         │
 "Request the payout"
         │
-requestCode() ................. Polkurier sends the two-factor code; refused, with no code sent,
-        │                       when the money box has nothing to pay out
+requestCode() ................. Polkurier starts the two-factor confirmation; refused, with no
+        │                       code sent, when the money box has nothing to pay out
         │
 "Confirm the payout" .......... the code, and the PIN if the money box settings are locked with
         │                       one; "Send a new code" calls requestCode() again

@@ -1,0 +1,26 @@
+<?php
+/**
+ * Copyright (c) 2026 Polkurier.pl
+ * Licensed under the MIT License, see LICENSE.md
+ */
+
+/**
+ * @see \Polkurier\Shipping\Model\Admin\UnverifiedBankAccountMessageFactory
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$links = (array)$block->getData('links');
+?>
+<?= $escaper->escapeHtml((string)$block->getData('text')) ?>
+<?php if ($links): ?>
+    <ul>
+        <?php foreach ($links as $link): ?>
+            <li>
+                <a href="<?= $escaper->escapeUrl((string)$link['url']) ?>">
+                    <?= $escaper->escapeHtml((string)$link['label']) ?>
+                </a>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+<?php endif; ?>

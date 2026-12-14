@@ -161,7 +161,7 @@ readonly class PayoutManager
             throw new LocalizedException(__('Enter the bank account the payout is transferred to.'));
         }
         if ($twoFactorToken === '' || $twoFactorCode === '') {
-            throw new LocalizedException(__('Enter the confirmation code Polkurier sent you.'));
+            throw new LocalizedException(__('Enter the confirmation code.'));
         }
         $message = $this->createMoneyBoxPayoutMessageBuilderFactory->create()
             ->setOrders(\array_values($orderNumbers))

@@ -93,6 +93,8 @@
         <column xsi:type="varchar" name="name" nullable="false" length="255" />
         <column xsi:type="varchar" name="number" nullable="false" length="64" />
         <column xsi:type="smallint" name="is_default" nullable="false" unsigned="true" default="0" />
+        <column xsi:type="int" name="ownership_statement_version" nullable="true" unsigned="true"
+                comment="Version of the holder declaration last accepted for it from Magento" />
         <column xsi:type="varchar" name="sync_state" nullable="false" length="16" default="pending" />
         <column xsi:type="text" name="sync_error" nullable="true" />
         <column xsi:type="varchar" name="remote_hash" nullable="true" length="64" />

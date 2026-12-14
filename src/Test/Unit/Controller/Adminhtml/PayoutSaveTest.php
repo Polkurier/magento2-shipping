@@ -149,9 +149,9 @@ class PayoutSaveTest extends AdminActionTestCase
             'security_pin' => '1234',
         ];
 
-        $this->save(new LocalizedException(__('Enter the confirmation code Polkurier sent you.')))->execute();
+        $this->save(new LocalizedException(__('Enter the confirmation code.')))->execute();
 
-        self::assertSame(['Enter the confirmation code Polkurier sent you.'], $this->messages['error']);
+        self::assertSame(['Enter the confirmation code.'], $this->messages['error']);
         self::assertSame(['payout_type' => 'POSTAL'], $this->kept, 'The token, the code and the PIN are asked again.');
     }
 

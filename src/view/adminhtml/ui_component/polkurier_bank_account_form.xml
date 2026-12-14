@@ -34,8 +34,8 @@
         <argument name="data" xsi:type="array">
             <item name="js_config" xsi:type="array">
                 <item name="component" xsi:type="string">Polkurier_Shipping/js/form/confirmed-provider</item>
-                <!-- Saved once confirmed with the code Polkurier sends then, or with the security PIN
-                     where the account locks bank accounts with one -->
+                <!-- Saved once confirmed with the code Polkurier sends then, and with the security PIN
+                     beside it where the account locks bank accounts with one -->
                 <item name="confirmation" xsi:type="array">
                     <item name="pinLocked" xsi:type="string">pin_locked</item>
                     <item name="pinField" xsi:type="string">confirmation_pin</item>
@@ -60,7 +60,7 @@
             <item name="config" xsi:type="array">
                 <item name="component" xsi:type="string">Magento_Ui/js/form/components/html</item>
                 <item name="additionalClasses" xsi:type="string">polkurier-form-note</item>
-                <item name="content" xsi:type="string" translate="true">Polkurier takes a new or changed bank account only once you confirm it: saving sends you a code to enter, or asks for your security PIN.</item>
+                <item name="content" xsi:type="string" translate="true">Polkurier takes a new or changed bank account only once you confirm it: saving asks for a confirmation code, and for your security PIN too if your account locks bank accounts with one.</item>
             </item>
         </argument>
     </container>
@@ -109,6 +109,45 @@
                     </settings>
                 </checkbox>
             </formElements>
+        </field>
+        <!-- Shown where Polkurier takes the declaration (DataProvider::getMeta()) -->
+        <field name="verification_state" formElement="input">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="elementTmpl" xsi:type="string">ui/form/element/text</item>
+                </item>
+            </argument>
+            <settings>
+                <label translate="true">Verification</label>
+                <dataType>text</dataType>
+                <dataScope>verification_state</dataScope>
+            </settings>
+        </field>
+        <!-- Its wording is Polkurier's, shown as it comes (DataProvider::getMeta()) -->
+        <field name="ownership_statement_accepted" formElement="checkbox">
+            <settings>
+                <label translate="true">Holder declaration</label>
+                <dataType>boolean</dataType>
+                <dataScope>ownership_statement_accepted</dataScope>
+                <notice translate="true">Needed for a new account or a changed number when Polkurier requires verified accounts for cash on delivery.</notice>
+            </settings>
+            <formElements>
+                <checkbox>
+                    <settings>
+                        <valueMap>
+                            <map name="false" xsi:type="string">0</map>
+                            <map name="true" xsi:type="string">1</map>
+                        </valueMap>
+                    </settings>
+                </checkbox>
+            </formElements>
+        </field>
+        <field name="ownership_statement_shown" formElement="input">
+            <settings>
+                <dataType>text</dataType>
+                <visible>false</visible>
+                <dataScope>ownership_statement_shown</dataScope>
+            </settings>
         </field>
     </fieldset>
 </form>

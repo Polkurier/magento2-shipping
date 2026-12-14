@@ -10,6 +10,7 @@ namespace Polkurier\Shipping\Model\Admin;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Framework\Phrase;
 use Polkurier\Webservice\Dto\Response\TwoFactorToken;
+use Polkurier\Webservice\Enum\TwoFactorToken\TwoFactorTransportTypeEnum;
 
 /**
  * Collects everything an admin action has to report into one message, however many things the
@@ -73,12 +74,20 @@ class FlashMessageCollector
 
     /**
      * Says where a confirmation code was sent and until when it's valid. "Where" is the name of the
-     * method Polkurier sent it by: a partly masked phone number or e-mail address.
+     * method Polkurier sent it by: a partly masked phone number or e-mail address. An authenticator
+     * app is sent nothing: the admin is told to take the code from the app, by its name.
      */
     public static function formatCodeSent(TwoFactorToken $token): string
     {
         $where = \trim((string)$token->transportMethod?->name) ?: \trim($token->phoneNumber);
         $until = $token->expiresAt?->format('H:i');
+        if ($token->transportMethod?->type === TwoFactorTransportTypeEnum::Authenticator) {
+            $app = \trim($token->transportMethod->name) ?: (string)__('your authenticator app');
+
+            return $until !== null
+                ? (string)__('Enter the code from %1; valid until %2.', $app, $until)
+                : (string)__('Enter the code from %1.', $app);
+        }
 
         return match (true) {
             $until === null => $where !== '' ? (string)__('Code sent to %1.', $where) : (string)__('Code sent.'),

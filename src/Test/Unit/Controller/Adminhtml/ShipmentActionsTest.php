@@ -8,12 +8,19 @@ declare(strict_types=1);
 namespace Polkurier\Shipping\Test\Unit\Controller\Adminhtml;
 
 use Magento\Framework\App\Request\DataPersistorInterface;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Message\AbstractMessage;
+use Magento\Framework\Message\Factory as MessageFactory;
+use Magento\Framework\Message\MessageInterface;
 use Magento\Framework\Url\EncoderInterface;
+use Magento\Framework\UrlInterface;
 use Magento\Sales\Model\Order;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
+use Polkurier\Shipping\Api\Data\BankAccountInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
 use Polkurier\Shipping\Api\Data\ShipmentInterface;
 use Polkurier\Shipping\Api\PackTemplateRepositoryInterface;
@@ -23,6 +30,7 @@ use Polkurier\Shipping\Controller\Adminhtml\Shipment\MassPickup;
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\Pack;
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\RequestedShipmentResolver;
 use Polkurier\Shipping\Controller\Adminhtml\Shipment\Save;
+use Polkurier\Shipping\Model\Admin\UnverifiedBankAccountMessageFactory;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Model\Sdk\PolkurierClient;
@@ -51,6 +59,7 @@ use Polkurier\Webservice\Dto\Response\Util\AuthConfirmationMessage;
 use Polkurier\Webservice\Enum\Http\ResponseStatusEnum;
 use Polkurier\Webservice\Exception\AuthorizationException;
 use Polkurier\Webservice\Exception\ConnectionException;
+use Polkurier\Webservice\Exception\WebserviceException;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
@@ -61,6 +70,16 @@ use Psr\Http\Message\ResponseInterface;
 #[AllowMockObjectsWithoutExpectations]
 class ShipmentActionsTest extends AdminActionTestCase
 {
+    /**
+     * @var BankAccountInterface[] the bank accounts in Magento
+     */
+    private array $bankAccounts = [];
+
+    /**
+     * @var array<int, array<string, mixed>> the data of each message built from a refusal over an unverified account
+     */
+    private array $messageData = [];
+
     private Draft $draft;
 
     /**
@@ -117,6 +136,46 @@ class ShipmentActionsTest extends AdminActionTestCase
             'A box left clear comes back clear, not as the text "0".',
         );
         self::assertTrue($this->kept[ShipmentDraftInterface::FIELD_SHIPPING_INCLUDED]);
+    }
+
+    public function testARefusalOverAnUnverifiedBankAccountLinksToTheAccounts(): void
+    {
+        $this->post = ['order_id' => '29'];
+        $management = $this->createStub(ShipmentManagementInterface::class);
+        $management->method('create')->willThrowException(new LocalizedException(
+            __('Polkurier refused the cash on delivery.'),
+            $this->createUnverifiedRefusal(['61109010140000071219812874', '11222233334444555566667777']),
+        ));
+        $known = $this->createStub(BankAccountInterface::class);
+        $known->method('getId')->willReturn(4);
+        $known->method('getNumber')->willReturn('PL61 1090 1014 0000 0712 1981 2874');
+        $this->bankAccounts = [$known];
+
+        $this->save($management)->execute();
+
+        self::assertSame(['Polkurier refused the cash on delivery.'], $this->messages['error']);
+        self::assertSame(
+            [
+                ['url' => 'polkurier/bankaccount/edit?id=4', 'label' => 'Verify bank account 61 1090 … 2874'],
+                ['url' => 'polkurier/bankaccount/edit', 'label' => 'Add bank account 11 2222 … 7777 and verify it'],
+            ],
+            $this->messageData[0]['links'],
+        );
+    }
+
+    public function testTheAccountLinksAreLeftOutForWhoMayNotChangeTheBankAccounts(): void
+    {
+        $this->post = ['order_id' => '29'];
+        $this->denied = ['Polkurier_Shipping::bank_accounts'];
+        $management = $this->createStub(ShipmentManagementInterface::class);
+        $management->method('create')->willThrowException(new LocalizedException(
+            __('Polkurier refused the cash on delivery.'),
+            $this->createUnverifiedRefusal(['61109010140000071219812874']),
+        ));
+
+        $this->save($management)->execute();
+
+        self::assertSame([], $this->messageData[0]['links']);
     }
 
     public function testABankAccountTypedInIsRefusedToWhoMayNotChangeTheBankAccounts(): void
@@ -422,6 +481,35 @@ class ShipmentActionsTest extends AdminActionTestCase
             $hydrator->method('createFromArray')->willReturn($draft ?? $this->createStub(ShipmentDraftInterface::class));
         }
 
+        $url = $this->createStub(UrlInterface::class);
+        $url->method('getUrl')->willReturnCallback(
+            static fn(string $route, ?array $params = null): string => $route . ($params ? '?' . \http_build_query($params) : ''),
+        );
+        $bankAccounts = $this->createStub(BankAccountRepositoryInterface::class);
+        $bankAccounts->method('getAvailable')->willReturnCallback(fn(): array => $this->bankAccounts);
+        $messageFactory = new MessageFactory(new NewingObjectManager());
+        $authorization = $this->createStub(AuthorizationInterface::class);
+        $authorization->method('isAllowed')
+            ->willReturnCallback(fn(string $resource): bool => !\in_array($resource, $this->denied, true));
+        $unverified = $this->createStub(UnverifiedBankAccountMessageFactory::class);
+        $real = new UnverifiedBankAccountMessageFactory(
+            $messageFactory,
+            $url,
+            $authorization,
+            $bankAccounts,
+            new ErrorMessageResolver(),
+        );
+        $unverified->method('createMessage')->willReturnCallback(
+            function (LocalizedException $e) use ($real): ?MessageInterface {
+                $message = $real->createMessage($e);
+                if ($message instanceof AbstractMessage) {
+                    $this->messageData[] = $message->getData();
+                }
+
+                return $message;
+            },
+        );
+
         return new Save(
             $this->createContext(),
             $management,
@@ -431,6 +519,25 @@ class ShipmentActionsTest extends AdminActionTestCase
             $this->createFlashMessageCollectorFactory(),
             $orders,
             $mapper,
+            $unverified,
+        );
+    }
+
+    /**
+     * @param list<string> $numbers
+     */
+    private function createUnverifiedRefusal(array $numbers): WebserviceException
+    {
+        return new WebserviceException(
+            new ErrorMessage(
+                ResponseStatusEnum::Error,
+                'Rachunek niezweryfikowany',
+                35,
+                'BANK_ACCOUNT_NOT_VERIFIED',
+                unverifiedBankAccountNumbers: $numbers,
+            ),
+            $this->createStub(RequestInterface::class),
+            $this->createStub(ResponseInterface::class),
         );
     }
 

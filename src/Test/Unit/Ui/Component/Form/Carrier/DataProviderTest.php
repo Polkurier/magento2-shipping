@@ -10,6 +10,7 @@ namespace Polkurier\Shipping\Test\Unit\Ui\Component\Form\Carrier;
 use Magento\Backend\Model\UrlInterface;
 use Magento\Framework\App\Request\DataPersistorInterface;
 use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -33,7 +34,6 @@ use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData\PointsMap;
 use Polkurier\Webservice\Dto\Response\CourierPoint;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(DataProvider::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -88,7 +88,7 @@ class DataProviderTest extends TestCase
 
     public function testWhenTheCarriersCantBeReadThereIsNoField(): void
     {
-        $meta = $this->createProvider('U02842068', new ConnectionException('Timed out'))->getMeta();
+        $meta = $this->createProvider('U02842068', new LocalizedException(__('Timed out')))->getMeta();
 
         self::assertArrayNotHasKey(DataProvider::FIELD_DEFAULT_SENDER_POINT, $meta['general']['children'] ?? []);
     }

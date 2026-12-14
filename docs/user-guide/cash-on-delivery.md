@@ -27,8 +27,10 @@ order total. You can change the amount, or remove it, for each shipment.
    [configuration](configuration.md#cash-on-delivery), select the payment methods that mean "the
    customer pays the courier", such as Magento's **Cash On Delivery**.
 2. Add at least one bank account under **Polkurier > Settings > Bank accounts** (see
-   [Bank accounts](synced-data.md#bank-accounts)). You can skip this if the money goes into your
-   Polkurier money box or by postal order.
+   [Bank accounts](synced-data.md#bank-accounts)). You can skip this if the money goes by postal
+   order. When Polkurier requires verified bank accounts, money going to the cash on delivery
+   balance (money box) needs one too (see
+   [Verifying a bank account](synced-data.md#verifying-a-bank-account)).
 3. Choose the default payout time and where the money goes.
 
 ## Following the money
@@ -61,9 +63,10 @@ out, account, number of shipments and status.
    **Another account number** and type it in. Typing one in needs the **Bank accounts**
    permission (see [Permissions](permissions.md)).
 3. **Fee paid**: how the payout fee is paid, for example from the money box or on your invoice.
-4. Click **Request the payout**. Polkurier sends you a confirmation code by text message. Enter it
-   in the **Confirm the payout** window, with your security PIN if your account uses one, and
-   click **Confirm and save**.
+4. Click **Request the payout**. The **Confirm the payout** window asks for a confirmation code,
+   sent or taken from your authenticator app as for a bank account (see
+   [Confirming a bank account](synced-data.md#confirming-a-bank-account)). Enter it with your
+   security PIN if your account uses one, and click **Confirm and save**.
 
 The top of the form shows the fee, how many free payouts you have left and how much there is to
 pay out. The fee is worked out again as you change the form.

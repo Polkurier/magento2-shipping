@@ -14,20 +14,27 @@ use Magento\Framework\Model\ResourceModel\Db\Collection\AbstractCollection;
 use Magento\Framework\UrlInterface;
 use Polkurier\Shipping\Controller\Adminhtml\Bankaccount\SendCode as BankaccountSendCode;
 use Polkurier\Shipping\Model\BankAccount\BankAccountHandler;
+use Polkurier\Shipping\Model\BankAccount\OwnershipStatementProvider;
 use Polkurier\Shipping\Model\BankAccount\Publisher;
-use Polkurier\Shipping\Model\Sdk\AccountCache;
+use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Ui\Component\Form\SyncableEntityDataProvider;
+use Polkurier\Webservice\Dto\Response\BankAccount\OwnershipStatementMessage;
 
 /**
  * The bank account form, plus what its confirmation fields need: whether the account asks for
- * the security PIN instead of a code, and where to ask for a code.
+ * the security PIN beside the code, and where to ask for a code; and the account's verification:
+ * whether Polkurier counts it as verified, and the declaration that verifies it.
  */
 class DataProvider extends SyncableEntityDataProvider
 {
     /**
-     * How long, in seconds, the answer to whether bank account changes need the PIN is cached.
+     * The read-only field telling whether Polkurier counts the account as verified.
      */
-    public const int PIN_LOCK_LIFETIME = 900;
+    public const string FIELD_VERIFICATION_STATE = 'verification_state';
+
+    private ?OwnershipStatementMessage $statement = null;
+
+    private bool $statementLoaded = false;
 
     /**
      * @param array<string, mixed> $meta
@@ -43,7 +50,8 @@ class DataProvider extends SyncableEntityDataProvider
         BankAccountHandler $bankAccountHandler,
         private readonly UrlInterface $url,
         private readonly Publisher $publisher,
-        private readonly AccountCache $accountCache,
+        private readonly OwnershipStatementProvider $ownershipStatementProvider,
+        private readonly VerificationStates $verificationStates,
         array $meta = [],
         array $data = [],
     ) {
@@ -60,15 +68,45 @@ class DataProvider extends SyncableEntityDataProvider
         );
     }
 
+    /**
+     * Shows the declaration, worded as Polkurier words it, where Polkurier takes one.
+     *
+     * @return array<string, mixed>
+     */
+    public function getMeta(): array
+    {
+        $meta = parent::getMeta();
+        $statement = $this->findStatement();
+        $fields = [
+            BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_ACCEPTED => [
+                'visible' => $statement !== null,
+                'description' => $statement !== null ? $statement->text : '',
+            ],
+            self::FIELD_VERIFICATION_STATE => ['visible' => $statement !== null],
+        ];
+        foreach ($fields as $field => $config) {
+            $meta['general']['children'][$field]['arguments']['data']['config'] = $config;
+        }
+
+        return $meta;
+    }
+
     protected function load(): array
     {
         $result = parent::load();
         if ($result === []) {
             $result[''] = [];
         }
+        $statement = $this->findStatement();
         foreach ($result as $key => $item) {
             $result[$key]['pin_locked'] = $this->isPinLocked();
             $result[$key]['urls'] = ['send_code' => $this->url->getUrl(BankaccountSendCode::ROUTE)];
+            // Never ticked in advance: only the admin ticks it.
+            $result[$key][BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_ACCEPTED] = '0';
+            $result[$key][BankAccountHandler::FIELD_OWNERSHIP_STATEMENT_SHOWN] = $statement?->version;
+            $result[$key][self::FIELD_VERIFICATION_STATE] = $this->describeVerification(
+                (string)($item['number'] ?? ''),
+            );
         }
 
         return $result;
@@ -77,15 +115,31 @@ class DataProvider extends SyncableEntityDataProvider
     private function isPinLocked(): bool
     {
         try {
-            // Rarely changed, and asked for with every form opened.
-            return (bool)$this->accountCache->remember(
-                'pin_locked',
-                self::PIN_LOCK_LIFETIME,
-                fn(): bool => $this->publisher->isPinLocked(),
-            );
+            return $this->publisher->isPinLocked();
         } catch (LocalizedException) {
-            // Unknown: offer the code, which Polkurier then refuses with its own reason if a PIN is needed.
+            // Unknown: the code alone is asked for; Polkurier refuses with its own reason if the PIN is needed.
             return false;
         }
+    }
+
+    private function findStatement(): ?OwnershipStatementMessage
+    {
+        if (!$this->statementLoaded) {
+            $this->statement = $this->ownershipStatementProvider->findStatement();
+            $this->statementLoaded = true;
+        }
+
+        return $this->statement;
+    }
+
+    private function describeVerification(string $number): string
+    {
+        $verified = $number !== '' ? $this->verificationStates->findVerified($number) : null;
+
+        return (string)match ($verified) {
+            true => __('Verified'),
+            false => __('Not verified: tick the declaration below and save to verify it.'),
+            null => __('Unknown: Polkurier hasn\'t reported it for this number.'),
+        };
     }
 }

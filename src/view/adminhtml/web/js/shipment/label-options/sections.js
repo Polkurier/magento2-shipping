@@ -362,7 +362,7 @@ define([
                         name: 'new_bank_account_name',
                         label: $t('Saved as'),
                         type: 'text',
-                        note: $t('If left empty: "Account ending" and its last four digits. Saved once the shipment is placed; Polkurier takes it once you confirm it with the code or your security PIN.'),
+                        note: $t('If left empty: "Account ending" and its last four digits. Saved once the shipment is placed; Polkurier takes it once you confirm it with the code.'),
                         isShownFor: function (form) {
                             return isReturnedToBankAccount(form)
                                 && createKeepingCheck('cod_bank_account_id', 'keep_new_bank_account')(form);

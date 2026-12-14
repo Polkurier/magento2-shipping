@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Model\Admin\FlashMessageCollector;
 use Polkurier\Webservice\Dto\Response\TwoFactorToken;
 use Polkurier\Webservice\Dto\Response\TwoFactorToken\TransportMethodMessage;
+use Polkurier\Webservice\Enum\TwoFactorToken\TwoFactorTransportTypeEnum;
 
 #[CoversClass(FlashMessageCollector::class)]
 class FlashMessageCollectorTest extends TestCase
@@ -74,6 +75,24 @@ class FlashMessageCollectorTest extends TestCase
             ),
         );
         self::assertSame('Code sent.', FlashMessageCollector::formatCodeSent($this->createToken(null, expires: false)));
+    }
+
+    public function testAnAuthenticatorAppIsSentNothingSoTheCodeIsTakenFromIt(): void
+    {
+        $app = static fn(string $name): TransportMethodMessage => new TransportMethodMessage(
+            id: '1',
+            name: $name,
+            type: TwoFactorTransportTypeEnum::Authenticator,
+        );
+
+        self::assertSame(
+            'Enter the code from Phone app; valid until 14:35.',
+            FlashMessageCollector::formatCodeSent($this->createToken($app('Phone app'))),
+        );
+        self::assertSame(
+            'Enter the code from your authenticator app.',
+            FlashMessageCollector::formatCodeSent($this->createToken($app(''), expires: false)),
+        );
     }
 
     private function createMessageManager(): ManagerInterface

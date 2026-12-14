@@ -76,7 +76,7 @@ class PayoutManagerTest extends TestCase
                 MoneyBoxPayoutTypeEnum::Postal,
                 '',
                 null,
-                'Enter the confirmation code Polkurier sent you.',
+                'Enter the confirmation code.',
             ],
         ];
     }

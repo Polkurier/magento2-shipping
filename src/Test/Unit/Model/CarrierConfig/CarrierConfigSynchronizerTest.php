@@ -26,9 +26,7 @@ use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigSynchronizer;
 use Polkurier\Shipping\Model\CarrierConfigFactory;
 use Polkurier\Shipping\Model\ResourceModel\CarrierConfig as CarrierConfigResource;
-use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Webservice\Dto\Response\Carrier;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(CarrierConfigSynchronizer::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -109,7 +107,7 @@ class CarrierConfigSynchronizerTest extends TestCase
         $this->addRow('DPD', 10);
 
         try {
-            $this->createSynchronizer(new ConnectionException('Timed out'))->synchronize();
+            $this->createSynchronizer(new LocalizedException(__('Timed out')))->synchronize();
             self::fail('The failure is said.');
         } catch (LocalizedException) {
         }
@@ -209,7 +207,6 @@ class CarrierConfigSynchronizerTest extends TestCase
             $repository,
             $factory,
             $resource,
-            new ErrorMessageResolver(),
             $notifier,
             $this->createStub(UrlInterface::class),
         );

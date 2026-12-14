@@ -11,7 +11,6 @@ use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Polkurier\Shipping\Exception\RecentFailureException;
 use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Webservice\Dto\Request\Order\CreateOrderMessage;
 use Polkurier\Webservice\Dto\Response\ErrorMessage;
@@ -20,6 +19,7 @@ use Polkurier\Webservice\Entity\Order\Address;
 use Polkurier\Webservice\Entity\Order\Cod;
 use Polkurier\Webservice\Entity\Order\PackItem;
 use Polkurier\Webservice\Entity\Order\Pickup;
+use Polkurier\Webservice\Enum\Http\ApiErrorCodeEnum;
 use Polkurier\Webservice\Enum\Http\ResponseStatusEnum;
 use Polkurier\Webservice\Enum\Order\PackTypeEnum;
 use Polkurier\Webservice\Enum\Order\ShipmentTypeEnum;
@@ -232,10 +232,6 @@ class ErrorMessageResolverTest extends TestCase
             (string)$messages->createPhrase(new MalformedResponseException('Not JSON', $response)),
         );
         self::assertSame(
-            'Polkurier did not answer a moment ago.',
-            (string)$messages->createPhrase(new RecentFailureException('Polkurier did not answer a moment ago.')),
-        );
-        self::assertSame(
             'Polkurier error: Something else',
             (string)$messages->createPhrase(new PolkurierException('Something else')),
         );
@@ -279,7 +275,7 @@ class ErrorMessageResolverTest extends TestCase
     public function testATextDescribedAlreadyOnlyFillsAPlaceholder(): void
     {
         $phrase = (new ErrorMessageResolver())->createPhrase(
-            new RecentFailureException('Polkurier did not answer a moment ago.'),
+            new LocalizedException(__('Polkurier did not answer a moment ago.')),
         );
 
         self::assertSame('%1', $phrase->getText());
@@ -327,6 +323,15 @@ class ErrorMessageResolverTest extends TestCase
             true,
         ];
         yield 'no reason' => [0, null, '', true];
+        yield 'an unverified bank account, however worded' => [
+            35,
+            'BANK_ACCOUNT_NOT_VERIFIED',
+            'Spróbuj ponownie po złożeniu oświadczenia',
+            false,
+        ];
+        yield 'no bank account' => [36, 'BANK_ACCOUNT_REQUIRED', 'Dodaj rachunek', false];
+        yield 'a bank account in use' => [37, 'BANK_ACCOUNT_IN_USE', 'Rachunek jest używany', false];
+        yield 'another payout being saved' => [41, 'MONEY_BOX_PAYOUT_IN_PROGRESS', 'Spróbuj ponownie za chwilę', false];
     }
 
     #[DataProvider('provideRefusals')]
@@ -376,6 +381,108 @@ class ErrorMessageResolverTest extends TestCase
     {
         return new $class(
             new ErrorMessage(ResponseStatusEnum::Error, $reason, 26, null, $fields),
+            $this->createStub(RequestInterface::class),
+            $this->createStub(ResponseInterface::class),
+        );
+    }
+
+    public function testARefusalOverAnUnverifiedBankAccountNamesTheAccountsMasked(): void
+    {
+        $refusal = $this->createApiRefusal(
+            35,
+            'BANK_ACCOUNT_NOT_VERIFIED',
+            'Rachunek niezweryfikowany',
+            ['61109010140000071219812874', '11222233334444555566667777'],
+        );
+
+        $messages = new ErrorMessageResolver();
+        $e = $messages->createException($refusal);
+
+        self::assertSame(
+            ['61109010140000071219812874', '11222233334444555566667777'],
+            $messages->findUnverifiedBankAccountNumbers($e),
+        );
+        self::assertStringContainsString('(61 1090 … 2874, 11 2222 … 7777)', $e->getMessage());
+        self::assertStringNotContainsString('61109010140000071219812874', $e->getMessage());
+        self::assertStringNotContainsString('Rachunek niezweryfikowany', $e->getMessage(), 'Worded by the module.');
+    }
+
+    public function testARefusalOverAnUnverifiedBankAccountWithoutTheNumbersStillSaysWhatToDo(): void
+    {
+        $messages = new ErrorMessageResolver();
+        $e = $messages->createException(
+            $this->createApiRefusal(null, 'BANK_ACCOUNT_NOT_VERIFIED', 'Rachunek niezweryfikowany'),
+        );
+
+        self::assertSame([], $messages->findUnverifiedBankAccountNumbers($e));
+        self::assertStringContainsString('Polkurier > Settings > Bank accounts', $e->getMessage());
+    }
+
+    public function testTheRefusalIsKnownByItsErrorCodeAlone(): void
+    {
+        $messages = new ErrorMessageResolver();
+
+        self::assertSame(
+            ApiErrorCodeEnum::BankAccountRequired,
+            $messages->findErrorCode($this->createApiRefusal(null, 'BANK_ACCOUNT_REQUIRED', 'Brak rachunku')),
+            'Without a status code.',
+        );
+        self::assertStringContainsString(
+            'cash on delivery balance (money box)',
+            $messages->createPhrase($this->createApiRefusal(36, 'BANK_ACCOUNT_REQUIRED', 'Brak rachunku'))->render(),
+        );
+        self::assertNull(
+            $messages->findUnverifiedBankAccountNumbers(
+                $messages->createException($this->createApiRefusal(36, 'BANK_ACCOUNT_REQUIRED', 'Brak rachunku')),
+            ),
+        );
+    }
+
+    public function testAnUnknownErrorCodeShowsPolkuriersReason(): void
+    {
+        $messages = new ErrorMessageResolver();
+        $refusal = $this->createApiRefusal(99, 'SOMETHING_NEW', 'Coś nowego');
+
+        self::assertNull($messages->findErrorCode($refusal));
+        self::assertSame('Polkurier refused: Coś nowego', $messages->createPhrase($refusal)->render());
+    }
+
+    /**
+     * @return iterable<string, array{0: int, 1: string, 2: string}>
+     */
+    public static function provideKeptBankAccounts(): iterable
+    {
+        yield 'in use' => [37, 'BANK_ACCOUNT_IN_USE', 'an active cash on delivery shipment'];
+        yield 'a payout pending' => [38, 'BANK_ACCOUNT_PENDING_PAYOUT', 'has not been made yet'];
+        yield 'the default for payouts' => [39, 'BANK_ACCOUNT_DEFAULT_MONEY_BOX_PAYOUT', 'go to it by default'];
+        yield 'the last with money' => [40, 'BANK_ACCOUNT_LAST_WITH_MONEY_BOX_FUNDS', 'it is your last one'];
+    }
+
+    #[DataProvider('provideKeptBankAccounts')]
+    public function testEachReasonForKeepingABankAccountIsWorded(int $statusCode, string $errorCode, string $words): void
+    {
+        $phrase = (new ErrorMessageResolver())->createPhrase($this->createApiRefusal($statusCode, $errorCode, 'Odmowa'));
+
+        self::assertStringContainsString($words, $phrase->render());
+    }
+
+    /**
+     * @param list<string>|null $numbers
+     */
+    private function createApiRefusal(
+        ?int $statusCode,
+        string $errorCode,
+        string $reason,
+        ?array $numbers = null,
+    ): WebserviceException {
+        return new WebserviceException(
+            new ErrorMessage(
+                ResponseStatusEnum::Error,
+                $reason,
+                $statusCode,
+                $errorCode,
+                unverifiedBankAccountNumbers: $numbers,
+            ),
             $this->createStub(RequestInterface::class),
             $this->createStub(ResponseInterface::class),
         );

@@ -135,7 +135,7 @@ These settings decide the sender address when you haven't marked a default one u
 - **Cash on delivery payout time**: how soon Polkurier pays out the money after delivery:
   **Standard time**, **Next day** or **Within 4 days**. Faster payouts may cost more; check your
   Polkurier contract.
-- **Cash on delivery paid out to**: **Bank account**, **Polkurier money box** or **Postal order**.
+- **Cash on delivery paid out to**: **Bank account**, **Cash on delivery balance (money box)** or **Postal order**.
 
 ## Pickup point map
 

@@ -9,7 +9,7 @@ namespace Polkurier\Shipping\Model\Sdk;
 
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Phrase;
-use Polkurier\Shipping\Exception\RecentFailureException;
+use Polkurier\Shipping\Model\BankAccount\BankAccountMapper;
 use Polkurier\Webservice\Entity\Order;
 use Polkurier\Webservice\Entity\Order\Address;
 use Polkurier\Webservice\Entity\Order\Cod;
@@ -79,6 +79,24 @@ readonly class ErrorMessageResolver
     }
 
     /**
+     * The account numbers, as Polkurier stores them, that it named when it refused a cash on delivery
+     * over unverified bank accounts.
+     *
+     * @return list<string>|null null for any other failure; empty when Polkurier named none
+     */
+    public function findUnverifiedBankAccountNumbers(\Throwable $e): ?array
+    {
+        $e = self::unwrap($e);
+        if (!$e instanceof WebserviceException
+            || $this->findErrorCode($e) !== ApiErrorCodeEnum::BankAccountNotVerified
+        ) {
+            return null;
+        }
+
+        return \array_values(\array_map('strval', $e->getErrorMessage()->unverifiedBankAccountNumbers ?? []));
+    }
+
+    /**
      * The failure described for the merchant, as a phrase to use in an exception or, as it is, in
      * another phrase. An already translated message only fills a placeholder; it isn't translated
      * again.
@@ -112,8 +130,6 @@ readonly class ErrorMessageResolver
                 . 'if it persists, contact Polkurier.',
                 $e->getResponse()->getStatusCode(),
             ),
-            // Already described for the merchant when it failed.
-            $e instanceof RecentFailureException => __('%1', $e->getMessage()),
             $e instanceof PolkurierException => __('Polkurier error: %1', $e->getMessage()),
             // Translated by whoever threw it, or not ours to translate: used as it is.
             default => __('%1', $e->getMessage()),
@@ -127,25 +143,37 @@ readonly class ErrorMessageResolver
      */
     public function isTransient(\Throwable $e): bool
     {
-        // Unwrap the merchant-facing exceptions to reach the SDK failure behind them.
-        while ($e instanceof LocalizedException && $e->getPrevious() !== null) {
-            $e = $e->getPrevious();
-        }
+        $e = self::unwrap($e);
         if ($e instanceof ConnectionException || $e instanceof MalformedResponseException) {
             return true;
         }
         if (!$e instanceof WebserviceException) {
             return false;
         }
-        $error = $e->getErrorMessage();
-        $code = ApiErrorCodeEnum::tryFrom((string)$error->errorCode)
-            ?? ($error->statusCode ? ApiErrorCodeEnum::findByStatusCode($error->statusCode) : null);
+        $code = $this->findErrorCode($e);
         if ($code !== null) {
             return \in_array($code, self::TRANSIENT_CODES, true);
         }
-        $reason = \trim($error->response);
+        $reason = \trim($e->getErrorMessage()->response);
 
         return $reason === '' || \preg_match(self::TRANSIENT_HINT, $reason) === 1;
+    }
+
+    /**
+     * The condition Polkurier named, by its error code, or by its status code when it sent only
+     * that one. Null for a failure that isn't Polkurier's refusal, and for a code the SDK doesn't
+     * know.
+     */
+    public function findErrorCode(\Throwable $e): ?ApiErrorCodeEnum
+    {
+        $e = self::unwrap($e);
+        if (!$e instanceof WebserviceException) {
+            return null;
+        }
+        $error = $e->getErrorMessage();
+
+        return ApiErrorCodeEnum::tryFrom((string)$error->errorCode)
+            ?? ($error->statusCode ? ApiErrorCodeEnum::findByStatusCode($error->statusCode) : null);
     }
 
     /**
@@ -213,14 +241,86 @@ readonly class ErrorMessageResolver
         return $words === [] ? (string)$group : $group . ': ' . \implode(' ', $words);
     }
 
+    /**
+     * The SDK failure behind the merchant-facing exceptions it was wrapped in.
+     */
+    private static function unwrap(\Throwable $e): \Throwable
+    {
+        while ($e instanceof LocalizedException && $e->getPrevious() !== null) {
+            $e = $e->getPrevious();
+        }
+
+        return $e;
+    }
+
     private function describeWebserviceError(WebserviceException $e): Phrase
     {
         $error = $e->getErrorMessage();
+        $described = match ($this->findErrorCode($e)) {
+            ApiErrorCodeEnum::BankAccountOwnershipStatementRequired => __(
+                'Polkurier takes this bank account number only with your declaration that you hold or co-hold '
+                . 'the account. Tick the declaration and save again.',
+            ),
+            ApiErrorCodeEnum::BankAccountNotVerified => $this->describeUnverified(
+                $error->unverifiedBankAccountNumbers ?? [],
+            ),
+            ApiErrorCodeEnum::BankAccountRequired => __(
+                'Polkurier has no bank account on your account. Add one in Polkurier > Settings > Bank accounts '
+                . 'to have cash on delivery returned to the cash on delivery balance (money box).',
+            ),
+            ApiErrorCodeEnum::BankAccountInUse => __(
+                'Polkurier keeps this bank account: an active cash on delivery shipment pays out to it.',
+            ),
+            ApiErrorCodeEnum::BankAccountPendingPayout => __(
+                'Polkurier keeps this bank account: a payout from the cash on delivery balance (money box) '
+                . 'to it has not been made yet.',
+            ),
+            ApiErrorCodeEnum::BankAccountDefaultMoneyBoxPayout => __(
+                'Polkurier keeps this bank account: payouts from the cash on delivery balance (money box) '
+                . 'go to it by default.',
+            ),
+            ApiErrorCodeEnum::BankAccountLastWithMoneyBoxFunds => __(
+                'Polkurier keeps this bank account: it is your last one, and the cash on delivery balance '
+                . '(money box) holds money.',
+            ),
+            ApiErrorCodeEnum::MoneyBoxPayoutInProgress => __(
+                'Polkurier is saving another payout from the cash on delivery balance (money box) right now. '
+                . 'Try again once it is saved.',
+            ),
+            default => null,
+        };
+        if ($described !== null) {
+            return $described;
+        }
         $fields = $error->validationErrors;
 
         return $fields
             ? __('Polkurier refused: %1 Check: %2', $error->response, $this->formatFields($fields))
             : __('Polkurier refused: %1', $error->response);
+    }
+
+    /**
+     * @param array<mixed> $numbers the accounts Polkurier named, as it stores them
+     */
+    private function describeUnverified(array $numbers): Phrase
+    {
+        $masked = \array_map(
+            static fn(mixed $number): string => BankAccountMapper::maskNumber((string)$number),
+            $numbers,
+        );
+
+        return $masked !== []
+            ? __(
+                'Polkurier refused: the bank account the money would be paid out to (%1) is not verified. '
+                . 'Declare that you hold the account: open it in Polkurier > Settings > Bank accounts, '
+                . 'or in the Polkurier panel under Settings > Bank accounts.',
+                \implode(', ', $masked),
+            )
+            : __(
+                'Polkurier refused: the bank account the money would be paid out to is not verified. '
+                . 'Declare that you hold the account: open it in Polkurier > Settings > Bank accounts, '
+                . 'or in the Polkurier panel under Settings > Bank accounts.',
+            );
     }
 
     /**

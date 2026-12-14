@@ -108,7 +108,11 @@ the configuration page, and that [cron runs on the server](../developer-guide/in
 column. Fix the entry and save it again.
 
 **A bank account stays "Awaiting confirmation".** Open it and save it. In the window that opens,
-enter the confirmation code Polkurier sends you, or the security PIN.
+enter the confirmation code Polkurier sends you, and the security PIN if the window asks for it.
+
+**A shipment with cash on delivery is refused over an unverified bank account.** Open the bank
+account from the link in the message, tick the **Holder declaration** and save it (see
+[Verifying a bank account](synced-data.md#verifying-a-bank-account)).
 
 **A change made in the Polkurier panel doesn't show up.** Addresses, bank accounts and pack
 templates come in with the next hourly sync, carriers with the next daily one. Click **Synchronize

@@ -9,7 +9,6 @@ namespace Polkurier\Shipping\Model\Sdk;
 
 use Magento\Framework\Exception\LocalizedException;
 use Polkurier\Shipping\Api\PolkurierClientInterface;
-use Polkurier\Shipping\Exception\PlacementUncertainException;
 use Polkurier\Webservice\Dto\Request\Courier\GetPickupTimeMessage;
 use Polkurier\Webservice\Dto\Request\Order\CancelOrderMessage;
 use Polkurier\Webservice\Dto\Request\Order\CreateOrderMessage;
@@ -36,8 +35,8 @@ use Polkurier\Webservice\Exception\WebserviceException;
  * The Polkurier calls the shipment side of the module makes, over
  * {@see \Polkurier\Shipping\Model\Sdk\PolkurierClient}, in the module's terms. Requests and answers
  * are the SDK's messages, but no SDK exception gets past: a refusal or failure is a
- * {@see \Magento\Framework\Exception\LocalizedException} describing it for the merchant, and placing
- * an order that may have gone through anyway is a {@see PlacementUncertainException}.
+ * {@see \Magento\Framework\Exception\LocalizedException} describing it for the merchant, with the
+ * SDK's exception as its cause.
  */
 readonly class ShipmentGateway
 {
@@ -65,20 +64,14 @@ readonly class ShipmentGateway
     ) {}
 
     /**
-     * @throws PlacementUncertainException when the order may have been placed nonetheless
-     * @throws LocalizedException when it certainly wasn't
+     * @throws LocalizedException {@see isPossiblyPlaced()} tells whether the order may have been
+     *         placed nonetheless
      */
     public function placeOrder(CreateOrderMessage $message): CreatedOrderMessage
     {
-        try {
-            return $this->polkurierClient->getOrders()->createOrder($message);
-        } catch (PolkurierException $e) {
-            if ($this->isPossiblyPlaced($e)) {
-                throw new PlacementUncertainException($this->errorMessageResolver->createPhrase($e), $e);
-            }
-
-            throw $this->errorMessageResolver->createException($e);
-        }
+        return $this->errorMessageResolver->callTranslated(
+            fn(): CreatedOrderMessage => $this->polkurierClient->getOrders()->createOrder($message),
+        );
     }
 
     /**
@@ -207,9 +200,12 @@ readonly class ShipmentGateway
      * failure says it can't have been: a request that never left, or a refusal with a reason that
      * Polkurier only gives before saving anything. An answer lost or unreadable, UNKNOWN_ERROR, the
      * fatal refusal (FATAL_PREFIX) and a refusal with no reason at all may hide a placed order.
+     *
+     * @param LocalizedException $failure as {@see placeOrder()} reports it
      */
-    private function isPossiblyPlaced(PolkurierException $e): bool
+    public function isPossiblyPlaced(LocalizedException $failure): bool
     {
+        $e = $failure->getPrevious();
         if ($e instanceof ConnectionException) {
             return !$this->isUnsent($e);
         }

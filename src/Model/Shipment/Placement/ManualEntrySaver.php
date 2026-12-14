@@ -186,7 +186,7 @@ class ManualEntrySaver implements ResetAfterRequestInterface
         } elseif ($result->unconfirmed > 0) {
             $this->flashMessageCollector->addNotice(__(
                 '"%1" was saved to %2 in Magento. '
-                . 'It goes to Polkurier once you confirm it there with the code or your security PIN.',
+                . 'It goes to Polkurier once you confirm it there with the code.',
                 $name,
                 $label,
             ));

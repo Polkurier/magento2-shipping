@@ -73,6 +73,7 @@
             "name": true,
             "number": true,
             "is_default": true,
+            "ownership_statement_version": true,
             "sync_state": true,
             "sync_error": true,
             "remote_hash": true,

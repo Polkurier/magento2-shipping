@@ -11,6 +11,7 @@ use Magento\Framework\App\Area;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\State;
 use Magento\Framework\Encryption\EncryptorInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Quote\Model\Quote\Address\RateRequest;
@@ -47,7 +48,6 @@ use Polkurier\Shipping\Model\Shipment\ShipmentFinder;
 use Polkurier\Shipping\Test\Unit\Support\MagentoMeasures;
 use Polkurier\Shipping\Test\Unit\Support\SdkConfig;
 use Polkurier\Shipping\Test\Unit\Support\SdkTestCase;
-use Polkurier\Webservice\Exception\ConnectionException;
 use Polkurier\Webservice\Testing\RecordingClient;
 
 #[CoversClass(Polkurier::class)]
@@ -165,7 +165,7 @@ class PolkurierTest extends SdkTestCase
 
     public function testAPickupPointOnlyCarrierIsLeftOutWhileTheMapCantOpen(): void
     {
-        foreach (['', new ConnectionException('Timed out.')] as $token) {
+        foreach (['', new LocalizedException(__('Timed out.'))] as $token) {
             $this->mapToken = $token;
 
             self::assertSame(['DPD' => 14.99], $this->collectRates($this->createRequest('PL', 120.0, 2.0)));

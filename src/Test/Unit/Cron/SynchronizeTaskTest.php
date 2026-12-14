@@ -11,10 +11,10 @@ use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Polkurier\Shipping\Cron\SynchronizeTask;
-use Polkurier\Shipping\Exception\SynchronizationFailedException;
 use Polkurier\Shipping\Logger\Logger;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\Sync\SettingsSynchronizer;
+use Polkurier\Shipping\Model\Sync\SyncReport;
 
 #[CoversClass(SynchronizeTask::class)]
 class SynchronizeTaskTest extends TestCase
@@ -24,9 +24,11 @@ class SynchronizeTaskTest extends TestCase
 
     public function testAFailureLoggedWhereItHappenedIsNotLoggedAgain(): void
     {
-        $this->runFailing(new SynchronizationFailedException(__('Addresses: refused.')));
+        $settingsSynchronizer = $this->createStub(SettingsSynchronizer::class);
+        $settingsSynchronizer->method('synchronize')->willReturn(new SyncReport([], ['Addresses: refused.']));
+        $this->createTask($settingsSynchronizer)->execute();
 
-        self::assertSame([], $this->collectWarnings());
+        self::assertSame([], $this->logged);
     }
 
     public function testAnyOtherFailureIsLoggedWithItsException(): void
@@ -51,10 +53,12 @@ class SynchronizeTaskTest extends TestCase
         $config->method('isSyncEnabled')->willReturn(true);
         $config->method('hasCredentials')->willReturn(true);
         $logger = $this->createStub(Logger::class);
-        $logger->method('warning')
-            ->willReturnCallback(function (string|\Stringable $message, array $context = []): void {
-                $this->logged[] = ['warning', (string)$message, $context];
-            });
+        foreach (['info', 'warning'] as $level) {
+            $logger->method($level)
+                ->willReturnCallback(function (string|\Stringable $message, array $context = []) use ($level): void {
+                    $this->logged[] = [$level, (string)$message, $context];
+                });
+        }
 
         return new SynchronizeTask($settingsSynchronizer, $config, $logger);
     }

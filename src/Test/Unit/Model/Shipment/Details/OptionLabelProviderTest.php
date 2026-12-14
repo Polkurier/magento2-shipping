@@ -30,7 +30,7 @@ class OptionLabelProviderTest extends TestCase
         self::assertSame('Pallet', $labels->getShipmentTypeLabel('palette'));
         self::assertSame('Non-standard', $labels->getPackTypeLabel('NST'));
         self::assertSame('Next day', $labels->getCodTypeLabel('1D'));
-        self::assertSame('Polkurier money box', $labels->getCodReturnTypeLabel('MB'));
+        self::assertSame('Cash on delivery balance (money box)', $labels->getCodReturnTypeLabel('MB'));
         self::assertSame('Paid out', $labels->getCodStatusLabel('PAID'));
         self::assertSame('SMS notification when dispatched', $labels->getServiceLabel('SMS_NOTIFICATION_RECIPIENT'));
     }

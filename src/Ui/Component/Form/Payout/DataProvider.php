@@ -18,6 +18,7 @@ use Polkurier\Shipping\Controller\Adminhtml\Payout\SendCode as PayoutSendCode;
 use Polkurier\Shipping\Enum\Adminhtml\FormMemoryEnum;
 use Polkurier\Shipping\Model\Admin\Formatter;
 use Polkurier\Shipping\Model\BankAccount\BankAccountMapper;
+use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\Payout\MoneyBoxOrderFinder;
 use Polkurier\Shipping\Model\Payout\PayoutManager;
@@ -47,6 +48,7 @@ class DataProvider extends FormDataProvider
         private readonly MoneyBoxOrderFinder $moneyBoxOrderFinder,
         private readonly Formatter $formatter,
         private readonly AuthorizationInterface $authorization,
+        private readonly VerificationStates $verificationStates,
         array $meta = [],
         array $data = [],
     ) {
@@ -111,7 +113,7 @@ class DataProvider extends FormDataProvider
         $options = [];
         foreach ($this->bankAccountRepository->getAvailable() as $account) {
             $number = BankAccountMapper::normalizeNumber($account->getNumber());
-            $options[$number] ??= ['value' => $number, 'label' => $account->getName() . ' — ' . $account->getNumber()];
+            $options[$number] ??= ['value' => $number, 'label' => $this->verificationStates->buildLabel($account)];
         }
         if ($this->canTypeAccount()) {
             $options[] = ['value' => PayoutManager::ANOTHER_ACCOUNT, 'label' => (string)__('Another account number')];

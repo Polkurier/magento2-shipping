@@ -7,19 +7,19 @@ declare(strict_types=1);
 
 namespace Polkurier\Shipping\Model\Shipment\Screen;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 use Polkurier\Shipping\Api\AddressRepositoryInterface;
 use Polkurier\Shipping\Api\BankAccountRepositoryInterface;
 use Polkurier\Shipping\Api\Data\AddressInterface;
 use Polkurier\Shipping\Api\Data\ShipmentDraftInterface;
+use Polkurier\Shipping\Model\BankAccount\VerificationStates;
 use Polkurier\Shipping\Model\Carrier\CarrierCatalog;
 use Polkurier\Shipping\Model\Carrier\CarrierFeatureResolver;
 use Polkurier\Shipping\Model\PickupPoint\DefaultSenderPointManager;
-use Polkurier\Shipping\Model\Sdk\ErrorMessageResolver;
 use Polkurier\Shipping\Model\Shipment\Placement\SenderMapper;
 use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * The choices a shipment is put together from, for the admin pages that edit shipment options:
@@ -37,9 +37,9 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
         private readonly CarrierFeatureResolver $carrierFeatureResolver,
         private readonly AddressRepositoryInterface $addressRepository,
         private readonly BankAccountRepositoryInterface $bankAccountRepository,
-        private readonly ErrorMessageResolver $errorMessageResolver,
         private readonly SenderMapper $senderMapper,
         private readonly DefaultSenderPointManager $defaultSenderPointManager,
+        private readonly VerificationStates $verificationStates,
     ) {}
 
     /**
@@ -49,9 +49,9 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
     {
         try {
             return $this->carrierCatalog->getCarriers();
-        } catch (PolkurierException $e) {
+        } catch (LocalizedException $e) {
             // The page still opens, so the merchant can see the rest; the reason goes with it.
-            $this->failure ??= (string)$this->errorMessageResolver->createPhrase($e);
+            $this->failure ??= $e->getMessage();
 
             return [];
         }
@@ -178,7 +178,7 @@ class ShipmentOptionsProvider implements ResetAfterRequestInterface
         foreach ($this->bankAccountRepository->getAvailable() as $account) {
             $options[] = [
                 'value' => (string)$account->getId(),
-                'label' => $account->getName() . ' — ' . $account->getNumber(),
+                'label' => $this->verificationStates->buildLabel($account),
             ];
         }
 

@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Polkurier\Shipping\Test\Unit\Model\PickupPoint;
 
 use Magento\Checkout\Model\Session;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\UrlInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -27,7 +28,6 @@ use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData;
 use Polkurier\Webservice\Dto\Response\Carrier\AdditionalData\PointsMap;
 use Polkurier\Webservice\Enum\Courier\PointRequirementEnum;
-use Polkurier\Webservice\Exception\ConnectionException;
 
 #[CoversClass(MapConfigProvider::class)]
 #[AllowMockObjectsWithoutExpectations]
@@ -114,7 +114,7 @@ class MapConfigProviderTest extends TestCase
         $catalog->method('getCarrier')->willReturnCallback(function (): Carrier {
             $this->carrierReads++;
             if ($this->carrierOutage) {
-                throw new ConnectionException('Timed out');
+                throw new LocalizedException(__('Timed out'));
             }
 
             return new Carrier('INPOST_PACZKOMAT', 'Paczkomat', false, new AdditionalData(

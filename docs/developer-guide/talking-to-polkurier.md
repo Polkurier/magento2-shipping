@@ -59,20 +59,18 @@ prices, collection times and collective pickups) goes through
 through: a refusal or failure becomes a `Magento\Framework\Exception\LocalizedException` that
 describes the reason.
 
-Placing an order is the one call where a failure may hide a success:
+Placing an order is the one call where a failure may hide a success. `placeOrder()` returns the
+`CreatedOrderMessage` or throws the `LocalizedException`, and `isPossiblyPlaced()` sorts the
+failure by its cause:
 
 ```
-placeOrder()
-├── accepted ................................ CreatedOrderMessage
-├── may have arrived: no readable answer, ... PlacementUncertainException: the shipment is
+LocalizedException from placeOrder()
+├── may have arrived: no readable answer, ... isPossiblyPlaced() true: the shipment is
 │   or a failure that can follow a saved      marked for reconciliation rather than failed
 │   order
-└── refused for a stated reason, or the ..... LocalizedException: the shipment fails at
-    connection failed before sending          once, so it can be corrected and sent again
+└── refused for a stated reason, or the ..... false: the shipment fails at once, so it
+    connection failed before sending          can be corrected and sent again
 ```
-
-[`Exception\PlacementUncertainException`](../../src/Exception/PlacementUncertainException.php) is a
-`Magento\Framework\Exception\LocalizedException` too.
 
 ## Caching
 
@@ -100,14 +98,15 @@ The carrier list and the pickup points looked up by id go through the cache like
 ```
 the carrier list, or a pickup point by id
 ├── in the cache ..................................... the cached answer, a point not found too
-├── failed in the last 90 seconds .................... RecentFailureException, Polkurier not asked
+├── failed in the last 90 seconds .................... LocalizedException, Polkurier not asked
 └── otherwise, Polkurier is asked
     ├── it answers ................................... cached for a day
     └── it fails ..................................... the failure kept for 90 seconds, and thrown
 ```
 
-[`Exception\RecentFailureException`](../../src/Exception/RecentFailureException.php) carries the
-original failure's message, already worded for the merchant. A point isn't looked up while the
+[`Model\Carrier\CarrierCatalog`](../../src/Model/Carrier/CarrierCatalog.php) keeps the failure as its
+message, already worded for the merchant, and throws it as a `LocalizedException`; the first time,
+with the SDK's exception as its cause. A point isn't looked up while the
 carrier list is failing either. For a point, only a failure to answer is kept: a refused point says
 nothing of the next one. So checkout, which asks for the list several times per step, doesn't wait
 out the timeout each time.

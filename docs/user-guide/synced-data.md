@@ -39,18 +39,36 @@ The accounts where Polkurier pays out the cash on delivery money you collect.
 - **Account name**: your own name for the account.
 - **Account number**: an IBAN or a Polish account number (26 digits).
 - **Default**: chosen for shipments with cash on delivery.
+- **Verified**: whether Polkurier has verified the account: **Yes**, **No**, or **Unknown** when
+  Polkurier doesn't report it for that number.
 
 ### Confirming a bank account
 
 Polkurier asks you to confirm every new or changed bank account. When you click **Save**, a window
-asks for:
-
-- **your security PIN**, if your Polkurier account protects bank accounts with one, or
-- **a confirmation code** that Polkurier sends you by text message. The window says where it went
-  and how long it's valid. Enter it and click **Confirm and save**. **Send a new code** sends
-  another one.
+asks for a **confirmation code**: Polkurier sends it by text message or e-mail, or you take it from
+your authenticator app, as your Polkurier account is set up. The window says where to find it and
+how long it's valid. If your Polkurier account protects bank accounts with a security
+PIN, the window asks for the PIN too. Enter them and click **Confirm and save**. **Send a new
+code** sends another code.
 
 **Cancel** saves nothing.
+
+### Verifying a bank account
+
+When Polkurier requires verified bank accounts, it refuses a shipment with cash on delivery paid
+out to an unverified bank account, typed in or chosen. For the cash on delivery balance (money
+box), at least one of your bank accounts must be verified, or the one payouts go to automatically,
+if you set that up in the Polkurier panel; with no bank account at all the shipment is refused too.
+A payout from the money box to an unverified bank account is refused the same way.
+The message names the unverified account and links to it, or to a new bank account form when the
+number isn't among yours. The links are shown to users allowed to edit bank accounts, and not in
+Magento's packaging window.
+
+The bank account form shows the account's **Verification** state. To verify it, tick the **Holder
+declaration**, which shows Polkurier's own text, and save the account with its confirmation code.
+The declaration is never ticked in advance. Polkurier refuses a new account or a changed number
+without it when it requires verified accounts. The **Holder declaration** is shown only when
+Polkurier publishes the declaration.
 
 If Polkurier doesn't accept the confirmation, the account is still saved in Magento, marked
 **Awaiting confirmation**. Open it and save it again to confirm it. The same applies to a bank
@@ -62,6 +80,10 @@ Changes made in the Polkurier panel still come through in the meantime.
 
 If your bank accounts are protected by a PIN, open the account and click **Delete** on the form. A
 window asks for the PIN. Otherwise, **Delete** in the list works as for addresses and templates.
+
+Polkurier keeps a bank account that an active cash on delivery shipment pays out to, one with a
+payout not made yet, the default for money box payouts, or your last one while the money box holds
+money. The message says which.
 
 ## Pack templates
 
@@ -128,7 +150,7 @@ The **Synchronization** column shows each entry's state:
 | In sync | Magento and Polkurier agree. |
 | Waiting to be sent | Changed in Magento but not sent yet, usually because Polkurier couldn't be reached. The next synchronization sends it. |
 | Error | Polkurier refused the change. The reason is under **Sync error**. |
-| Awaiting confirmation | A bank account change still needs your PIN or confirmation code. |
+| Awaiting confirmation | A bank account change still needs its confirmation code. |
 
 **Last synchronized** shows when each entry was last in step. The **Sync error** and **Polkurier
 ID** columns are hidden at first; turn them on under **Columns**.

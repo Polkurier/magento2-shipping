@@ -702,7 +702,7 @@
                         <item name="nameField" xsi:type="string">new_bank_account_name</item>
                         <item name="keepLabel" xsi:type="string" translate="true">Save to your bank accounts for later shipments</item>
                         <item name="nameLabel" xsi:type="string" translate="true">Saved as</item>
-                        <item name="nameNotice" xsi:type="string" translate="true">If left empty: "Account ending" and its last four digits. Saved once the shipment is placed; Polkurier takes it once you confirm it with the code or your security PIN.</item>
+                        <item name="nameNotice" xsi:type="string" translate="true">If left empty: "Account ending" and its last four digits. Saved once the shipment is placed; Polkurier takes it once you confirm it with the code.</item>
                     </item>
                 </argument>
             </container>

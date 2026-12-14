@@ -9,6 +9,7 @@ namespace Polkurier\Shipping\Model\PickupPoint;
 
 use Magento\Checkout\Model\ConfigProviderInterface;
 use Magento\Checkout\Model\Session;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\UrlInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Polkurier\Shipping\Api\Data\QuotePointInterface;
@@ -21,7 +22,6 @@ use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Webservice\Dto\Response\Carrier;
 use Polkurier\Webservice\Enum\Courier\PointFunctionEnum;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * Tells the checkout which Polkurier methods deliver to a pickup point, and how to open the map.
@@ -155,7 +155,7 @@ readonly class MapConfigProvider implements ConfigProviderInterface
                     $carriers[$code] = $carrier;
                 }
             }
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return [];
         }
 

@@ -25,7 +25,6 @@ use Polkurier\Shipping\Model\CarrierConfig\CarrierConfigProvider;
 use Polkurier\Shipping\Model\Config\ConfigProvider;
 use Polkurier\Shipping\Model\PickupPoint\MapTokenProvider;
 use Polkurier\Webservice\Dto\Response\Carrier;
-use Polkurier\Webservice\Exception\Exception as PolkurierException;
 
 /**
  * The checkout rates of the merchant's Polkurier carriers, priced by the merchant's own rules.
@@ -159,7 +158,7 @@ readonly class RateCollector
         }
         try {
             return $this->mapTokenProvider->getToken() !== '';
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return false;
         }
     }
@@ -172,7 +171,7 @@ readonly class RateCollector
     {
         try {
             return $this->carrierCatalog->getCarriers();
-        } catch (PolkurierException) {
+        } catch (LocalizedException) {
             return null;
         }
     }
